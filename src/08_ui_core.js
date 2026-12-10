@@ -1,0 +1,84 @@
+'use strict';
+var CT = (typeof CT !== 'undefined') ? CT : {};
+(function () {
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const DEGCOL = { R: 'var(--R)', '3': 'var(--T)', '5': 'var(--F)' };
+  const DEGHEX = { R: '#f6b73c', '3': '#4cc2ff', '5': '#b58cff' };
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const STRING_NAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
+  const INLAYS = { 3: 1, 5: 1, 7: 1, 9: 1, 12: 2, 15: 1, 17: 1, 19: 1, 21: 1 };
+
+  // ------------------------------------------------------------------ fretboard
+  // o: {pl, orient:'v'|'h', dots:[{s,f,kind,deg,label}], interactive, fretNums}
+  function boardSVG(o) {
+    const pl = o.pl, lo = Math.max(1, pl.lo), hi = pl.hi, rows = hi - lo + 1;
+    const vert = o.orient !== 'h';
+    const dots = o.dots || [];
+    let W, H, left, top, cell, sp, xOf, yOf;
+    if (vert) {
+      W = 340; left = 54; top = 56; const right = 24; sp = (W - left - right) / 5;
+      cell = rows > 8 ? 44 : rows > 6 ? 52 : 64; H = top + rows * cell + 18;
+      xOf = s => left + s * sp; yOf = f => top + (f - lo) * cell + cell / 2;
+    } else {
+      left = 50; top = 34; cell = rows > 8 ? 58 : 70; sp = 36; W = left + rows * cell + 20; H = top + 5 * sp + 30;
+      xOf = f => left + (f - lo) * cell + cell / 2; yOf = s => top + (5 - s) * sp;
+    }
+    const P = (s, f) => vert ? [xOf(s), yOf(f)] : [xOf(f), yOf(s)];
+    let g = '';
+    g += `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="18" fill="#10141a" stroke="#202833"/>`;
+    // frets
+    for (let i = 0; i <= rows; i++) {
+      const nut = (i === 0 && lo <= 1);
+      if (vert) { const y = top + i * cell; g += `<line x1="${left - 6}" x2="${left + 5 * sp + 6}" y1="${y}" y2="${y}" stroke="${nut ? '#d9dfe7' : '#2c3541'}" stroke-width="${nut ? 5 : 2}"/>`; }
+      else { const x = left + i * cell; g += `<line y1="${top - 6}" y2="${top + 5 * sp + 6}" x1="${x}" x2="${x}" stroke="${nut ? '#d9dfe7' : '#2c3541'}" stroke-width="${nut ? 5 : 2}"/>`; }
+    }
+    // inlays
+    for (let f = lo; f <= hi; f++) {
+      if (!INLAYS[f]) continue;
+      const mid = vert ? [left + 2.5 * sp, yOf(f)] : [xOf(f), top + 2.5 * sp];
+      const offs = INLAYS[f] === 2 ? [-sp * 0.9, sp * 0.9] : [0];
+      offs.forEach(d => { const c = vert ? [mid[0] + d, mid[1]] : [mid[0], mid[1] + d]; g += `<circle cx="${c[0]}" cy="${c[1]}" r="5" fill="#1b222b"/>`; });
+    }
+    // strings
+    const sw = [3.4, 2.9, 2.4, 1.9, 1.5, 1.2];
+    for (let s = 0; s < 6; s++) {
+      if (vert) { const x = xOf(s); g += `<line x1="${x}" x2="${x}" y1="${top - 2}" y2="${top + rows * cell + 2}" stroke="#8a97a6" stroke-width="${sw[s]}" stroke-linecap="round"/>`; g += `<text x="${x}" y="${top - 26}" fill="#5f6b79" font-size="12" font-weight="600" text-anchor="middle">${STRING_NAMES[s]}</text>`; }
+      else { const y = yOf(s); g += `<line y1="${y}" y2="${y}" x1="${left - 2}" x2="${left + rows * cell + 2}" stroke="#8a97a6" stroke-width="${sw[s]}" stroke-linecap="round"/>`; g += `<text x="${left - 30}" y="${y + 4}" fill="#5f6b79" font-size="12" font-weight="600" text-anchor="middle">${STRING_NAMES[s]}</text>`; }
+    }
+    // fret numbers
+    for (let f = lo; f <= hi; f++) {
+      if (vert) g += `<text x="20" y="${yOf(f) + 5}" fill="#5f6b79" font-size="13" font-weight="600" text-anchor="middle">${f}</text>`;
+      else g += `<text x="${xOf(f)}" y="${top + 5 * sp + 24}" fill="#5f6b79" font-size="13" font-weight="600" text-anchor="middle">${f}</text>`;
+    }
+    // dots
+    dots.forEach(d => {
+      const [x, y] = P(d.s, d.f), col = DEGHEX[d.deg] || '#e9eef4';
+      if (d.kind === 'found') g += `<circle cx="${x}" cy="${y}" r="17" fill="${col}"/><text x="${x}" y="${y + 5}" font-size="14" font-weight="800" text-anchor="middle" fill="#0a0c0f">${esc(d.label || '')}</text>`;
+      else if (d.kind === 'root') g += `<circle cx="${x}" cy="${y}" r="13" fill="rgba(246,183,60,.12)" stroke="${DEGHEX.R}" stroke-width="2"/><text x="${x}" y="${y + 4.5}" font-size="12" font-weight="800" text-anchor="middle" fill="${DEGHEX.R}">R</text>`;
+      else if (d.kind === 'hint') g += `<circle cx="${x}" cy="${y}" r="16" fill="none" stroke="${col}" stroke-width="2.4" stroke-dasharray="4 3"/><text x="${x}" y="${y + 5}" font-size="13" font-weight="800" text-anchor="middle" fill="${col}">${esc(d.label || '')}</text>`;
+      else if (d.kind === 'target') g += `<circle class="bt" cx="${x}" cy="${y}" r="19" fill="#e9eef4"/><text x="${x}" y="${y + 6}" font-size="17" font-weight="800" text-anchor="middle" fill="#0a0c0f">?</text>`;
+      else if (d.kind === 'wrong') g += `<circle class="flash" cx="${x}" cy="${y}" r="16" fill="rgba(255,107,122,.35)" stroke="#ff6b7a" stroke-width="2"/><text x="${x}" y="${y + 5}" font-size="16" font-weight="800" text-anchor="middle" fill="#ff6b7a">×</text>`;
+    });
+    if (o.interactive) {
+      for (let s = 0; s < 6; s++) for (let f = lo; f <= hi; f++) {
+        const [x, y] = P(s, f);
+        g += `<circle class="hit" data-s="${s}" data-f="${f}" cx="${x}" cy="${y}" r="${vert ? Math.min(sp, cell) / 2 + 1 : Math.min(sp, cell) / 2}" fill="transparent"/>`;
+      }
+    }
+    return `<svg viewBox="0 0 ${W} ${H}" xmlns="${SVGNS}" preserveAspectRatio="xMidYMid meet" style="aspect-ratio:${W}/${H}">${g}</svg>`;
+  }
+  function isLandscape() { return window.matchMedia && window.matchMedia('(orientation: landscape)').matches; }
+  function boardOrient(settings) {
+    if (settings.board === 'vertical') return 'v'; if (settings.board === 'horizontal') return 'h';
+    return isLandscape() ? 'h' : 'v';
+  }
+  const fmtMs = ms => ms == null ? '–' : (ms / 1000).toFixed(1) + ' s';
+  const pct = x => x == null ? '–' : Math.round(x * 100) + '%';
+  const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const fmtDate = t => { const d = new Date(t); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
+
+  CT.ui = { $, $$, esc, DEGCOL, DEGHEX, boardSVG, boardOrient, fmtMs, pct, mmss, fmtDate, isLandscape };
+  if (typeof module !== 'undefined') module.exports = CT;
+})();
