@@ -23,6 +23,13 @@ def splash_svgs():
         out.append(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0-2:.0f} {y0-2:.0f} {x1-x0+4:.0f} {y1-y0+4:.0f}" fill="#fff" aria-hidden="true"><path d="{d}"/></svg>')
     return out
 _mk,_wm=splash_svgs()
+# Splash shimmer: a soft light band rolls up through the pick (the wordmark stays plain white).
+_mk=_mk.replace(' fill="#fff"','').replace('<path d=',
+    '<defs><linearGradient id="splshim" x1="0" y1="1" x2="0.12" y2="0" spreadMethod="pad">'
+    '<stop offset="0" stop-color="#d6d6d6"/><stop offset="0.28" stop-color="#d6d6d6"/>'
+    '<stop offset="0.5" stop-color="#fff"/><stop offset="0.72" stop-color="#d6d6d6"/><stop offset="1" stop-color="#d6d6d6"/>'
+    '<animateTransform attributeName="gradientTransform" type="translate" values="0 0.85;0 -0.85" dur="1.5s" begin="0.2s" repeatCount="indefinite"/>'
+    '</linearGradient></defs><path fill="url(#splshim)" d=',1)
 t=t.replace('<!--BRAND-->',open('icons/header.svg').read()).replace('<!--SPLASH-MARK-->',_mk).replace('<!--SPLASH-WORD-->',_wm).replace('/*CSS*/',css).replace('/*JS*/',js.replace('</script>','<\\/script>'))
 os.makedirs('dist',exist_ok=True)
 open('dist/index.html','w').write(t)
