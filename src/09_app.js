@@ -35,8 +35,6 @@
       A.ctx = new AC({ latencyHint: 'interactive' });
       A.mic = new CT.MicInput(A.ctx, () => A.settings);
       A.band = new CT.Band(A.ctx);
-      // fetch the comping guitar samples early if any style uses them
-      if (Object.keys(CT.STYLES).some(id => CT.styleOpts(id).comp === 'guitar')) CT.loadGuitar(A.ctx).catch(() => { });
     }
     if (A.ctx.state !== 'running') { try { A.ctx.resume(); } catch (e) { } }
   }
@@ -805,6 +803,8 @@
     window.addEventListener('resize', () => { if (A.session) { A.lastSig = ''; A.landSig = ''; A.boardSig = ''; A.session.emit(); } });
     window.addEventListener('pagehide', () => CT.log.flush());
     render();
+    // download the comping guitar samples right away so guitar is ready the moment it is picked
+    setTimeout(() => { if (CT.loadGuitar) CT.loadGuitar().catch(() => { }); }, 300);
     try { if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { }
   }
   A.render = render; A.endSession = endSession; A.startSession = startSession; A.freeCfg = freeCfg; A.packetCfg = packetCfg; A.ensureAudio = ensureAudio; A.startScreen = startScreen; A.startGuitar = startGuitar;

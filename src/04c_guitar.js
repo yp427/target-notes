@@ -2,20 +2,23 @@
 var CT = (typeof CT !== 'undefined') ? CT : {};
 (function () {
   // Comping guitar samples: a small subset of Karoryfer Shinyguitar (CC0), an archtop recorded from its
-  // magnetic pickup. Built by tools/make_guitar_sprite.py into one MP3 (guitar.mp3, about 2.3 MB), fetched
-  // only when a style uses guitar comping. Layout: a click at 0.25 s marks time zero (decoders pad the
-  // start by different amounts), then 3 s slots: for each pitch, velocity layers soft and medium, two
-  // round robins each; then eight release noises.
+  // magnetic pickup. Built by tools/make_guitar_sprite.py into one MP3 (guitar.mp3, about 1.8 MB), fetched
+  // in the background when the app starts. Layout: a click at 0.25 s marks time zero (decoders pad the
+  // start by different amounts), then 2.2 s slots: for each pitch, the two softest velocity layers, two
+  // round robins each; then eight release noises; then four muted strums.
   const SPRITE = {
-    url: 'guitar.mp3', slot: 3.0, marker: 0.25,
+    url: 'guitar.mp3', slot: 2.2, marker: 0.25,
     pitches: [40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 69, 72, 75, 78], vels: 2, rrs: 2,
-    releases: [45, 45, 54, 54, 63, 63, 72, 72]
+    releases: [45, 45, 54, 54, 63, 63, 72, 72], mutes: 4
   };
   let loading = null;
   const state = { buf: null, off: 0 };
   function loadGuitar(ctx) {
     if (state.buf) return Promise.resolve(state);
     if (loading) return loading;
+    // decoding needs a context; before the first tap there is no live one, so use a tiny offline one
+    // (an AudioBuffer plays in any context, resampled if the rates differ)
+    if (!ctx && typeof window !== 'undefined') { const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (OAC) ctx = new OAC(1, 1, 44100); }
     if (typeof fetch === 'undefined' || !ctx) return Promise.reject(new Error('no fetch'));
     loading = fetch(SPRITE.url).then(r => { if (!r.ok) throw new Error('guitar samples ' + r.status); return r.arrayBuffer(); })
       .then(ab => new Promise((res, rej) => { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); }))
@@ -47,6 +50,10 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     const idx = base + best + (Math.random() < 0.5 ? 0 : 1);
     return { start: state.off + idx * SPRITE.slot, rate: 1 };
   }
-  Object.assign(CT, { GTR_SPRITE: SPRITE, loadGuitar, gtrSamples: () => state.buf ? state : null, gtrSlot, gtrRelSlot: relSlot });
+  function muteSlot() {
+    const base = 1 + SPRITE.pitches.length * SPRITE.vels * SPRITE.rrs + SPRITE.releases.length;
+    return { start: state.off + (base + Math.floor(Math.random() * SPRITE.mutes)) * SPRITE.slot, rate: 1 };
+  }
+  Object.assign(CT, { GTR_SPRITE: SPRITE, loadGuitar, gtrSamples: () => state.buf ? state : null, gtrSlot, gtrRelSlot: relSlot, gtrMuteSlot: muteSlot });
   if (typeof module !== 'undefined') module.exports = CT;
 })();

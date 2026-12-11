@@ -3,18 +3,19 @@
 Usage: python3 tools/make_guitar_sprite.py /path/to/karoryfer.shinyguitar
 
 The sprite is one mono MP3: a single-sample click at 0.25 s (so the app can find where the decoder
-put time zero), then fixed 3.0 s slots. Slot order must match CT.GTR_SPRITE in src/04c_guitar.js:
-for each pitch in PITCHES, velocity layers 2 and 3, round robins 1 and 2; then release noises.
+put time zero), then fixed 2.2 s slots. Slot order must match CT.GTR_SPRITE in src/04c_guitar.js:
+for each pitch in PITCHES, velocity layers 1 and 2 (the two softest), round robins 1 and 2; then release noises, then muted strums.
 """
 import os, subprocess, sys, tempfile
 import numpy as np
 
 SR = 44100
-SLOT = 3.0
+SLOT = 2.2
 PITCHES = ['e2', 'gb2', 'a2', 'c3', 'eb3', 'gb3', 'a3', 'c4', 'eb4', 'gb4', 'a4', 'c5', 'eb5', 'gb5']
-VELS = [2, 3]
+VELS = [1, 2]
 RRS = [1, 2]
 RELEASES = [('a2', 1), ('a2', 2), ('gb3', 1), ('gb3', 2), ('eb4', 1), ('eb4', 2), ('c5', 1), ('c5', 2)]
+MUTES = ['mute_strings1_rr1', 'mute_strings2_rr1', 'mute_strings3_rr1', 'mute_strings4_rr1']
 
 
 def load(path):
@@ -24,7 +25,7 @@ def load(path):
 
 def slot(x):
     n = int(SLOT * SR); y = np.zeros(n, dtype=np.float32); m = min(n, len(x)); y[:m] = x[:m]
-    fade = int(0.4 * SR); y[n - fade:] *= np.linspace(1, 0, fade); return y
+    fade = int(0.3 * SR); y[n - fade:] *= np.linspace(1, 0, fade); return y
 
 
 def main(lib):
@@ -38,6 +39,8 @@ def main(lib):
                 parts.append(slot(load(os.path.join(e, f'{p}_vl{v}_rr{r}_2.wav'))))
     for p, r in RELEASES:
         parts.append(slot(load(os.path.join(e, f'{p}_release_rr{r}_2.wav'))))
+    for m in MUTES:
+        parts.append(slot(load(os.path.join(e, f'{m}_2.wav'))))
     a = np.concatenate(parts)
     with tempfile.NamedTemporaryFile(suffix='.f32') as t:
         a.tofile(t.name)

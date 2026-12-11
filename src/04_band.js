@@ -255,7 +255,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const gchain = [gf('highpass', 60, 0.5), gf('lowshelf', 180, 0.7, funkG ? 0 : 5), gf('peaking', 550, 0.8, funkG ? 0 : -7),
         gf('lowpass', GT * (0.75 + 0.4 * cfg.brightness), 0.5), gf('peaking', 1700, 1.2, funkG ? 0 : 6)];
       this.gtrIn = c.createGain(); let gn = this.gtrIn; gchain.forEach(n => { gn.connect(n); gn = n; }); gn.connect(keysLevel);
-      const gs = c.createGain(); gs.gain.value = 1.3; gn.connect(gs); gs.connect(conv);
+      const gs = c.createGain(); gs.gain.value = 0.55; gn.connect(gs); gs.connect(conv);
       const dr = c.createGain(); dr.gain.value = 0.12; this.drums.connect(dr); dr.connect(conv);
       this.roomIn = null;
       if (st.room) {
@@ -279,8 +279,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       // jazz feel state lives for the whole tune: sticks or brushes, walking or two-feel, timing drift
       this.barNo = 0; this.brushes = null; this.walkFeel = null; this.sprinkled = false; this.bassPrev = null; this.bassPlanned = null;
       this.drifts = {}; this.lastCell = -1; this.pendingCrash = false;
-      this.feelBar = 0; this.drumBar = 0; this.funkKicks = null; this.motif = null; this.motifLeft = 0; this.prevShell = null; this.gPlay = 0; this.gRest = 0; this.compCell = null; this.opts = this.readOpts();
-      // fetch the guitar samples the first time a style asks for them; the keys cover until they arrive
+      this.feelBar = 0; this.drumBar = 0; this.funkKicks = null; this.motif = null; this.motifLeft = 0; this.prevShell = null; this.gVoices = []; this.gPlay = 0; this.gRest = 0; this.compCell = null; this.opts = this.readOpts();
+      // the guitar samples download when the app starts; if they have not arrived yet the keys cover
       if (this.opts.comp === 'guitar' && CT.loadGuitar) CT.loadGuitar(c).catch(() => { });
       if (st.vinyl && cfg.vinyl) {
         const n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true;
@@ -461,23 +461,48 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     }
     strum(t, notes, dur, vel, o) {
       // fingers or a soft pick: the root first, the upper notes a breath later and a little softer
+      this.gtrChoke(t);
       const roll = clamp((o.roll != null ? o.roll : 0.009) * 1.2, 0.004, 0.016);
       notes.forEach((m, i) => this.guitarNote(t + i * roll + (Math.random() - 0.5) * 0.003, m, dur, vel * (i === 0 ? 0.8 : 0.8 + Math.random() * 0.2), o.att));
     }
     guitarNote(t, midi, dur, vel, att) {
-      // a recorded archtop note (Shinyguitar), damped a little for a muted tone; held notes ring until the
-      // next chord, then the fretting hand lets go, sometimes with the recorded release noise
+      // a recorded archtop note (Shinyguitar, the two softest velocity layers). The pick transient is
+      // rounded off over about 20 ms and the sustain is damped like a palm resting near the bridge.
+      // A new chord chokes whatever is still ringing, so one chord never smears into the next.
       const S = CT.gtrSamples(); if (!S) return;
       const c = this.ctx, sl = CT.gtrSlot(midi, vel / 0.42), src = c.createBufferSource(), g = c.createGain(), end = t + Math.max(0.1, dur);
       src.buffer = S.buf; src.playbackRate.value = sl.rate;
-      const pk = vel * 2.6;
-      g.gain.setValueAtTime(pk, t); g.gain.setTargetAtTime(pk * 0.45, t + 0.06, 0.5);
-      g.gain.setTargetAtTime(0.0001, end, dur < 0.4 ? 0.03 : 0.07);
-      src.connect(g); g.connect(this.gtrIn); src.start(t, sl.start, Math.min(CT.GTR_SPRITE.slot - 0.05, (end - t + 0.5) * sl.rate));
-      if (dur >= 0.35 && chance(0.45)) {
+      const pk = vel * 1.75, a = 0.016 + Math.random() * 0.008;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(pk, t + a);
+      g.gain.setTargetAtTime(pk * 0.3, t + a, 0.22);
+      g.gain.setTargetAtTime(0.0001, end, dur < 0.4 ? 0.025 : 0.05);
+      src.connect(g); g.connect(this.gtrIn);
+      const len = Math.min(CT.GTR_SPRITE.slot - 0.05, (end - t + 0.35) * sl.rate);
+      src.start(t, sl.start, len);
+      this.gVoices.push({ g, src, t, stop: t + len / sl.rate });
+      if (dur >= 0.35 && chance(0.35)) {
         const r = CT.gtrRelSlot(midi), rs = c.createBufferSource(), rg = c.createGain();
-        rs.buffer = S.buf; rg.gain.value = pk * 0.7; rs.connect(rg); rg.connect(this.gtrIn); rs.start(end, r.start, 0.3);
+        rs.buffer = S.buf; rg.gain.value = pk * 0.5; rs.connect(rg); rg.connect(this.gtrIn); rs.start(end, r.start, 0.3);
       }
+    }
+    gtrChoke(t) {
+      // the fretting hand lifts off: every voice that started before t and is still sounding fades in ~15 ms
+      const keep = [];
+      for (const v of this.gVoices) {
+        if (v.stop <= t) continue;
+        if (v.t >= t - 0.005) { keep.push(v); continue; }
+        try { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, 0.012); v.src.stop(t + 0.12); } catch (e) { }
+      }
+      this.gVoices = keep;
+    }
+    muteStrum(t, vel) {
+      // a dead-string scratch with the fretting hand resting on the strings
+      const S = CT.gtrSamples(); if (!S || !CT.gtrMuteSlot) return;
+      this.gtrChoke(t);
+      const c = this.ctx, m = CT.gtrMuteSlot(), src = c.createBufferSource(), g = c.createGain();
+      src.buffer = S.buf; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * 1.6, t + 0.008);
+      g.gain.setTargetAtTime(0, t + 0.06, 0.05);
+      src.connect(g); g.connect(this.gtrIn); src.start(t, m.start, 0.4);
     }
     // ---- one bar of backing. info: {t0, spb, chord, next, barIn, last, swing, countIn}
     // The style's options (feel, instruments, cymbal, comping) are read every bar, so a change made
@@ -638,7 +663,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         // guitar: most chords ring into the next one (legato), a few are cut short
         hits.forEach((h, k) => {
           const gap = (k + 1 < hits.length ? hits[k + 1].b : 4.3) - h.b;
-          if (chance(0.75)) h.d = Math.max(h.d, Math.min(2.6, gap * 0.94));
+          if (chance(0.65)) h.d = Math.max(h.d, Math.min(1.9, gap * 0.9));
         });
         // diminished passing chord a half step under the next root, on beat 4 before a change
         const nx = info.next;
@@ -653,7 +678,11 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         const t = info.t0 + h.b * spb + lag + (o.drift ? o.drift() : 0) + (Math.random() - 0.5) * jit;
         let shell = null;
         if (h.dim != null) { const p0 = this.prevShell ? this.prevShell[0] : 44; let r = p0 - 6 + mod(h.dim - (p0 - 6), 12); if (r < 40) r += 12; if (r > 51) r -= 12; shell = [r, r + 9, r + 15]; this.prevShell = shell; }
-        this.chordHit(Math.max(info.t0 - 0.2 * spb, t), ch, h.d * spb, vel * (h.v || 1) * (0.88 + Math.random() * 0.24), { roll: h.roll != null ? h.roll : o.roll, att: h.att, shell });
+        const tt = Math.max(info.t0 - 0.2 * spb, t);
+        // guitar: now and then a muted scratch on the swung upbeat just before the chord
+        if (gtr && !info.sustain && h.b >= 1 && chance(0.16) && !hits.some(x => x !== h && x.b < h.b && x.b > h.b - 0.8))
+          this.muteStrum(tt - spb * (this.style.id === 'funk' ? 0.25 : 0.34), vel * 0.6);
+        this.chordHit(tt, ch, h.d * spb, vel * (h.v || 1) * (0.88 + Math.random() * 0.24), { roll: h.roll != null ? h.roll : o.roll, att: h.att, shell });
       });
       return cell;
     }
