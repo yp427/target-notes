@@ -18,11 +18,11 @@ def bez(p0, p1, p2, p3, n=48):
 def pick():
     """Standard-shape pick, y down, tip at the bottom. Broad rounded shoulders,
     gently bulging sides and a round (not pointed) tip, like a real 351."""
-    segs = [((0, -0.50), (0.30, -0.52), (0.48, -0.43), (0.47, -0.20)),
+    segs = [((0, -0.51), (0.38, -0.51), (0.48, -0.40), (0.47, -0.20)),
             ((0.47, -0.20), (0.46, 0.04), (0.26, 0.30), (0.12, 0.44)),
             ((0.12, 0.44), (0.05, 0.51), (-0.05, 0.51), (-0.12, 0.44)),
             ((-0.12, 0.44), (-0.26, 0.30), (-0.46, 0.04), (-0.47, -0.20)),
-            ((-0.47, -0.20), (-0.48, -0.43), (-0.30, -0.52), (0, -0.50))]
+            ((-0.47, -0.20), (-0.48, -0.40), (-0.38, -0.51), (0, -0.51))]
     pts = [p for s in segs for p in bez(*s)]
     # Positive angle in y-down coords swings the tip down and to the left.
     return affinity.rotate(Polygon(pts), 18, origin=(0, 0))
@@ -39,9 +39,7 @@ def mark(bars, ratio=1.5, slope=-9, round_=0.25):
     for k in range(bars + 2):
         y = y0 + k * period
         band = affinity.rotate(box(x0 - 1, y, x1 + 1, y + bar), slope, origin=(cx, y + bar / 2))
-        # The top bar gets a straight top edge (as in the reference logo):
-        # clip it against the pick stretched upward, so only the sides cut it.
-        s = band.intersection(unary_union([p, affinity.translate(p, 0, -bar * 2)]) if k == 0 else p)
+        s = band.intersection(p)
         if s.is_empty or s.area < bar * bar * 0.6:
             continue
         r = bar * round_
