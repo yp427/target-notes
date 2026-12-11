@@ -157,7 +157,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   }
 
   // ---------------------------------------------------------------- ride samples
-  // Rendered once into buffers from measurements of a dark 22" medium ride (Yash's reference):
+  // Rendered once into buffers from measurements of a dark 22" medium ride (reference recording):
   // medium stroke is broad and flat from about 1.4 to 5.6 kHz with a low wash near 400 Hz, takes
   // about 15 ms to bloom, holds its body, and loses the top end above 9 kHz within about 0.15 s.
   // The bell is a few strong tones between 1.7 and 3.9 kHz that ring longer.
@@ -170,7 +170,9 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     const sr = ctx.sampleRate, sec = kind === 'bell' ? 2.6 : 2.2, len = Math.floor(sr * sec), buf = ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
     let rs = (seed * 2654435761) >>> 0; const R = () => { rs ^= rs << 13; rs >>>= 0; rs ^= rs >>> 17; rs ^= rs << 5; rs >>>= 0; return rs / 4294967296; };
     const db = x => Math.pow(10, x / 20);
-    const bands = kind === 'bell'
+    const bands = kind === 'stick'
+      ? [[432, 10, 2, 1.8], [640, 2.6, -9, 0.9], [1500, 0.9, -12, 0.95], [3200, 0.9, -9, 0.62], [6000, 1.0, -11, 0.3], [8500, 1.0, -16, 0.09], [12000, 0.8, -7, 0.035]]
+      : kind === 'bell'
       ? [[450, 1.5, -20, 0.9], [1500, 1.0, -22, 0.7], [3000, 1.0, -12, 0.5], [6000, 1.0, -24, 0.2]]
       : [[440, 3.2, -3, 1.4], [1500, 0.9, -9, 0.95], [3200, 0.9, -6, 0.62], [6000, 1.0, -9, 0.27], [10500, 0.9, -11, 0.06]];
     const parts = kind === 'bell'
@@ -181,7 +183,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     // partials as rotating phasors with per-sample decay, so the loop needs no sin/exp calls
     const P = parts.map(p => { const w = 2 * Math.PI * p[0] * (0.99 + 0.02 * R()) / sr, ph = R() * 6.283, a = db(p[1]) * partGain;
       return { c: Math.cos(w), s: Math.sin(w), re: a * Math.cos(ph), im: a * Math.sin(ph), k: Math.exp(-1 / (sr * p[2] * (0.85 + 0.3 * R()))) }; });
-    const ka = Math.exp(-1 / (sr * (kind === 'bell' ? 0.003 : 0.006)));
+    const ka = Math.exp(-1 / (sr * (kind === 'bell' ? 0.003 : (kind === 'stick' ? 0.007 : 0.006))));
     let pk = 0, att = 1;
     for (let i = 0; i < len; i++) {
       const n = R() * 2 - 1; let v = 0;
@@ -302,16 +304,17 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     rideBufs() {
       if (!this._ride || this._ride.sr !== this.ctx.sampleRate) {
         const c = this.ctx;
-        this._ride = { sr: c.sampleRate, med: [1, 2, 3, 4].map(k => rideBuffer(c, 'med', k)), bell: [5, 6].map(k => rideBuffer(c, 'bell', k)) };
+        this._ride = { sr: c.sampleRate, med: [1, 2, 3, 4].map(k => rideBuffer(c, 'med', k)), stick: [7, 8, 9, 10].map(k => rideBuffer(c, 'stick', k)) };
       }
       return this._ride;
     }
-    ride(t, v, bell) {
-      // softer strokes are darker; each hit picks one of a few rendered variations
-      const c = this.ctx, R = this.rideBufs(), set = bell ? R.bell : R.med;
+    ride(t, v, soft) {
+      // soft = the darker, washier stroke chosen as the brush sound; otherwise the stick ride
+      // matched to his reference medium stroke. Each hit picks one of a few rendered variations.
+      const c = this.ctx, R = this.rideBufs(), set = soft ? R.med : R.stick;
       const s = c.createBufferSource(); s.buffer = set[Math.floor(Math.random() * set.length)];
-      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3800 + 4200 * v; lp.Q.value = 0.4;
-      const g = c.createGain(); g.gain.value = v * (bell ? 0.04 : 0.044);
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = soft ? 3800 + 4200 * v : 7000 + 9000 * v; lp.Q.value = 0.4;
+      const g = c.createGain(); g.gain.value = v * (soft ? 0.044 : 0.04);
       s.connect(lp); lp.connect(g); g.connect(this.drums); s.start(t);
     }
     crash(t, v) {
@@ -501,18 +504,16 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       if (this.pendingCrash) { this.pendingCrash = false; this.jazzKick(T(0), 0.45); }
 
       // ride (or brush taps): ding, ding-a, ding, ding-a with 2 and 4 accented
-      const hit = br ? (t, v) => this.brush(t, v) : (t, v) => this.ride(t, v);
+      // brushes use the soft wash stroke in the same pattern
+      const hit = (t, v) => this.ride(t, v, br);
       const rideV = [0.6, 0.8, 0.62, 0.82];
-      // the bell now and then: a downbeat here and there, more likely at the top of a phrase
-      const bellAt = br ? -1 : (chance(pos === 0 ? 0.22 : 0.08) ? pick([0, 0, 2, 3]) : -1);
-      for (let b = 0; b < 4; b++) { if (b === bellAt) this.ride(rideT(b), vary(rideV[b] * 0.9), true); else hit(rideT(b), vary(rideV[b])); }
+      for (let b = 0; b < 4; b++) hit(rideT(b), vary(rideV[b]));
       [1, 3].forEach(b => { if (!chance(0.08)) hit(rideT(b + off), vary(0.4, 0.12)); });
       [0, 2].forEach(b => { if (chance(0.12)) hit(rideT(b + off), vary(0.33, 0.12)); });
-      if (br) for (let b = 0; b < 4; b += 1) this.brushSweep(T(b) - 0.04, spb * 0.95, vary(b % 2 ? 0.95 : 0.75));
 
       // hi-hat foot on 2 and 4, feathered bass drum on all four
       [1, 3].forEach(b => this.hat(T(b) + this.drift('hh', 0.0018), vary(0.48, 0.08), false, true));
-      for (let b = 0; b < 4; b++) this.jazzKick(T(b) + this.drift('kick', 0.002), vary(br ? 0.06 : 0.085, 0.15) + (b === 0 ? 0.015 : 0));
+      for (let b = 0; b < 4; b++) this.jazzKick(T(b) + this.drift('kick', 0.002), vary(0.085, 0.15) + (b === 0 ? 0.015 : 0));
 
       // comping (Rhodes) sits a touch behind the beat
       const O = offC;
@@ -529,7 +530,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
 
       // snare: quiet chatter on the swung eighths, sometimes answering the comping
       const snareT = b => T(b) + this.drift('sn', 0.0025) + gauss() * 0.002;
-      const tap = (b, v) => br ? this.brush(snareT(b), v * 1.2) : this.snare(snareT(b), v, v < 0.3);
+      const tap = (b, v) => this.snare(snareT(b), v, v < 0.3);
       for (let b = 0; b < 4; b++) {
         if (phraseEnd && b === 3) continue;
         if (chance(0.14)) tap(b + off, vary(0.13, 0.25));
