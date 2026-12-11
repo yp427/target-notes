@@ -1,4 +1,4 @@
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('/opt/node-tools/node_modules/playwright');
 (async () => {
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required','--no-sandbox'] });
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })).newPage(); const errs = [];
@@ -6,7 +6,7 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
   await page.goto('http://localhost:8765/index.html'); await page.evaluate(() => { localStorage.clear(); }); await page.reload(); await page.waitForTimeout(300);
   const r = await page.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms));
-    Object.assign(A.free, { drill: 'find', task: 'tR3', unit: 'ALL', quality: 'major', minutes: -10 }); A.startSession(A.freeCfg());
+    Object.assign(A.free, { drill: 'find', task: 'tR3', unit: 'ALL', quality: 'major', count: 10 }); A.startSession(A.freeCfg());
     await w(4500); const s = A.session, p = s.prompt; const out = {};
     const th = p.targets.find(t => t.deg === '3'); s.tap(th.s, th.f); out.wrongAfterEarly3 = p.wrong; out.foundAfterEarly3 = p.found.size; out.text1 = s.view.text;
     p.targets.filter(t => t.deg === 'R').forEach(t => s.tap(t.s, t.f)); out.text2 = s.view.text; out.phaseIdx = p.phaseIdx;
@@ -17,7 +17,7 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
     return out;
   });
   console.log(JSON.stringify(r));
-  await page.evaluate(() => { A.endSession(); Object.assign(A.free, { task: 'tR35', minutes: -10 }); A.startSession(A.freeCfg()); });
+  await page.evaluate(() => { A.endSession(); Object.assign(A.free, { task: 'tR35', count: 10 }); A.startSession(A.freeCfg()); });
   await page.waitForTimeout(4500);
   await page.evaluate(() => { const s = A.session, p = s.prompt; p.targets.filter(t => t.deg === 'R').forEach(t => s.tap(t.s, t.f)); const th = p.targets.find(t => t.deg === '5'); s.tap(th.s, th.f); });
   await page.waitForTimeout(500); await page.screenshot({ path: '/tmp/screen_pair.png' });

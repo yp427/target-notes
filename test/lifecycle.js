@@ -1,4 +1,4 @@
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('/opt/node-tools/node_modules/playwright');
 (async () => {
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--no-sandbox'] });
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -12,7 +12,7 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
   await page.evaluate(tapAll);
   // 20 prompt mode
   R.count = await page.evaluate(async () => {
-    A.settings.input = 'self'; Object.assign(A.free, { drill: 'find', degs: ['3'], unit: 'C', quality: 'major', minutes: -20 });
+    A.settings.input = 'self'; Object.assign(A.free, { drill: 'find', degs: ['3'], unit: 'C', quality: 'major', count: 20 });
     A.startSession(A.freeCfg());
     const t0 = Date.now(); let seen = [];
     while (!A.result && Date.now() - t0 < 90000) { const s = A.session; if (s && s.status === 'running' && s.prompt && !s.prompt.resolved) { for (const t of s.prompt.targets.slice()) s.tap(t.s, t.f); } await new Promise(r => setTimeout(r, 80)); const tt = document.querySelector('#timer'); if (tt && seen[seen.length-1] !== tt.textContent) seen.push(tt.textContent); }
@@ -21,7 +21,7 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
   // pause / resume
   R.pause = await page.evaluate(async () => {
     A.result = null; A.endSession && A.endSession();
-    CT.log.replace([]); Object.assign(A.free, { minutes: 5 }); A.startSession(A.freeCfg());
+    CT.log.replace([]); Object.assign(A.free, { count: 20 }); A.startSession(A.freeCfg());
     await tapAll(4); const s = A.session; const nBefore = s.segState[0].n, usedBefore = s.segState[0].usedMs;
     s.pause(); await new Promise(r => setTimeout(r, 1500));
     const usedPaused = s.segState[0].usedMs; const overlay = !!document.querySelector('.ov');
@@ -48,14 +48,14 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
   });
   // discard
   R.discard = await page.evaluate(async () => {
-    CT.log.replace([]); Object.assign(A.free, { minutes: 5 }); A.startSession(A.freeCfg()); await tapAll(3);
+    CT.log.replace([]); Object.assign(A.free, { count: 20 }); A.startSession(A.freeCfg()); await tapAll(3);
     const sid = A.session.id; A.session.pause(); const logN = CT.log.all().length;
     document.querySelector('[data-act=s-discard]').click(); await new Promise(r => setTimeout(r, 300));
     return { logN, afterLog: CT.log.all().length, hasSess: CT.sessionsStore.all().some(x => x.id === sid), active: !!CT.activeStore.get() };
   });
   // finish now, then redo and replay
   R.finish = await page.evaluate(async () => {
-    CT.log.replace([]); Object.assign(A.free, { minutes: 5 }); A.startSession(A.freeCfg()); await tapAll(5);
+    CT.log.replace([]); Object.assign(A.free, { count: 20 }); A.startSession(A.freeCfg()); await tapAll(5);
     A.session.pause(); document.querySelector('[data-act=s-finish]').click(); await new Promise(r => setTimeout(r, 500));
     const got = !!A.result; const firstPrompts = CT.log.all().map(r => r.k + ':' + r.q).slice(0, 5);
     document.querySelector('[data-act=res-replay]') && document.querySelector('[data-act=res-replay]').click(); await new Promise(r => setTimeout(r, 400));

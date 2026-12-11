@@ -294,6 +294,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     }
     reveal() {
       const p = this.prompt; if (!p || p.resolved) return;
+      if (p.kind === 'degree' && p.phase === 'play') return this.finishPlay(false, null, this.inputMode === 'self');
+      if (p.kind === 'sweep') { p.dirIdx = p.dirs.length - 1; return this.finishSweepDir(false, this.inputMode === 'self'); }
       p.wrong += 2; if (p.kind === 'task') p.phaseWrong += 2; this.view.revealed = true; this.emit();
       this.after(1600, () => { this.view.revealed = false; this.emit(); });
     }

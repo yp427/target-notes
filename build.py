@@ -7,4 +7,6 @@ t=t.replace('/*CSS*/',css).replace('/*JS*/',js.replace('</script>','<\\/script>'
 os.makedirs('dist',exist_ok=True)
 open('dist/index.html','w').write(t)
 open('dist/bundle.js','w').write(js)
+import shutil
+shutil.copy('sw.js','dist/sw.js')
 print('built',len(t)//1024,'KB')

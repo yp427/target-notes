@@ -106,13 +106,13 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   function degPlural(dg) { return dg === 'R' ? 'roots' : dg === '3' ? '3rds' : '5ths'; }
   function interpret(S) {
     const out = [];
-    if (!S.n) { out.push('Nothing logged in this period yet. A 5-minute packet is enough to start the picture.'); return out; }
+    if (!S.n) { out.push('Nothing logged in this period yet. One 20-prompt session is enough to start the picture.'); return out; }
     // practice habit
     let s = 'You practiced on ' + S.daysPracticed + (S.daysPracticed === 1 ? ' day' : ' days') + ' for ' + S.minutes + ' minutes across ' + S.sessions + (S.sessions === 1 ? ' session' : ' sessions') + '.';
     if (S.days !== 'all' && S.psessions) s += ' The previous period had ' + S.pminutes + ' minutes.';
     if (S.streak >= 2) s += ' Current streak: ' + S.streak + ' days.';
     out.push(s);
-    if (S.incomplete && S.sessions && S.incomplete / S.sessions >= 0.25) out.push(S.incomplete + ' of ' + S.sessions + ' sessions were stopped early. Shorter packets may fit better, since only finished sessions move the unlock tracker.');
+    if (S.incomplete && S.sessions && S.incomplete / S.sessions >= 0.25) out.push(S.incomplete + ' of ' + S.sessions + ' sessions were stopped early. Fewer prompts per session may fit better, since only finished sessions move the unlock tracker.');
     // overall
     if (S.acc != null) {
       let t = 'Accuracy sits at ' + pct(S.acc);

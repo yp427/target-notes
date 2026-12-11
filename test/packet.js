@@ -1,4 +1,4 @@
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('/opt/node-tools/node_modules/playwright');
 (async () => {
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required','--no-sandbox'] });
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -10,13 +10,13 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
   for (let round = 0; round < 3; round++) {
     const r = await page.evaluate(async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms));
-      A.settings.input = 'self'; A.settings.packetMin = 5; CT.saveSettings && CT.saveSettings(A.settings);
+      A.settings.input = 'self'; A.settings.promptCount = 20; CT.saveSettings && CT.saveSettings(A.settings);
       A.result = null;
-      document.querySelector('[data-act=start-packet]') || A.render();
-      const cfgPlan = CT.planPacket(CT.progressStore.get(), A.settings, 5);
+      document.querySelector('[data-act=start-guitar]') || A.render();
+      const cfgPlan = CT.planGuitar(CT.progressStore.get(), A.settings, 20);
       if (!cfgPlan) return { err: 'no plan' };
       const main = cfgPlan.main, unit = cfgPlan.unitId;
-      const pc = A.packetCfg(cfgPlan); pc.segments.forEach(s => s.sec = 8); A.startSession(pc);
+      const pc = A.packetCfg(cfgPlan); pc.segments.forEach(s => s.count = 10); A.startSession(pc);
       const t0 = Date.now();
       while (!A.result && Date.now() - t0 < 120000) {
         const s = A.session; if (s && s.prompt && !s.prompt.resolved && s.status !== 'paused') {
@@ -24,6 +24,7 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
           try {
             if (p.phase === 'tap') for (const t of p.targets) { s.tap(t.s, t.f); }
             else if (p.phase === 'answer') s.answer && s.answer(p.deg);
+            else if (p.phase === 'play' || p.phase === 'sweep') s.selfGrade(true);
           } catch (e) { return { err: String(e) }; }
         }
         await wait(120);

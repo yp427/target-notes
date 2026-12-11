@@ -1,13 +1,16 @@
-# Chord Tones: handoff brief
+# Target Notes: handoff brief (formerly Chord Tones)
 
-Single-file iPhone web app (dark UI) for drilling 3rds and 5ths inside CAGED shapes. Build: `python3 build.py` concatenates `src/0*.js` into `dist/bundle.js` and inlines everything into `dist/index.html`. Host index.html and sw.js on GitHub Pages (mic and storage need https). Tests are in `test/` (Playwright with /usr/bin/google-chrome, local server `python3 -m http.server 8765 --directory dist`).
+Single-file iPhone web app (dark UI) for drilling 3rds and 5ths inside CAGED shapes. Build: `python3 build.py` concatenates `src/0*.js` into `dist/bundle.js` and inlines everything into `dist/index.html`. build.py also copies sw.js into dist. Host dist/ on GitHub Pages (mic and storage need https; a local file:// copy falls back to self-grading). Tests are in `test/` (Playwright with /usr/bin/google-chrome, local server `python3 -m http.server 8765 --directory dist`).
 
 ## Design (locked)
+- Title screen: pick a pathway, Screen or Guitar. Home, Free and Settings show only that pathway. Switch from the home header or Settings.
+- Every step has a first-time-user instruction (`how` in 05_program.js), shown on the home card, the step sheet and as a help line in each prompt.
+- Sessions are counted in prompts (10/20/30/40/50, default 20) on both pathways. No minute-based sessions. Note-timing rules stay.
 - Shapes in order: C, A, C+A; G, E, G+E; D, D+E. Blends use the union window. Keys avoid open strings. Hidden open-position mode in Settings > Advanced.
 - Acoustic ceiling fret 12, electric 15. Major, minor or mix.
 - Two separate tracks, evaluated separately.
-  - Screen: seven untimed levels (roots, 3rds, 5ths, R then 3, R then 5, 3 then 5, R 3 5). Random shape and key per question, nothing marked, multi-note levels must be tapped in order. 10/20/30/40/50 questions, default 20. Pass = one set at 90% tap accuracy and at least 10 questions. Passing unlocks the next level. Retake any time.
-  - Play: play 3rd/5th/mix, sweeps, then landing over a backing track. Timed 5/10/15 min packets. Mastery = 2 clean sessions in a row, 90% accuracy, under 2.0 s (+0.5 for play), 3+ keys; landings within 170 ms median. Mic pitch detection (YIN) or self-grade.
+  - Screen: seven untimed levels (roots, 3rds, 5ths, R then 3, R then 5, 3 then 5, R 3 5). Random shape and key per question, nothing marked, multi-note levels must be tapped in order.  Pass = one set at 90% tap accuracy and at least 10 questions. Passing unlocks the next level. Retake any time.
+  - Play: play 3rd/5th/mix, sweeps, then landing over a backing track. Sessions of N prompts (landings count as prompts), single step, no review or jam segments. Mastery = 2 clean sessions in a row, 90% accuracy, under 2.0 s (+0.5 for play), 3+ keys; landings within 170 ms median. Mic pitch detection (YIN) or self-grade.
 - Backing ladder: one chord, I-IV, ii-V-I, four-chord loops. Styles: jazz, lo-fi, R&B, funk. Tempo rises in 5 tiers per unit and rung. Optional anticipation landing on the swung "and" of 4.
 - Logging with day/week/month summaries and rule-based interpretation. JSON/CSV export.
 
@@ -18,7 +21,6 @@ All stages built and tested headless (screen levels, ordering penalty, play dril
 1. Is 2 sessions at 90% the right play bar?
 2. Which backing style needs the most work after listening?
 3. Take recording next?
-4. Should play steps use question counts instead of timed packets?
 
 ## Writing preferences for replies
 Direct, concise. No "it's not X, it's Y", no em dashes, no rule of three, no filler or hedging, no appended follow-up questions.

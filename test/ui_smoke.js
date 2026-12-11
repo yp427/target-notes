@@ -1,4 +1,4 @@
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('/opt/node-tools/node_modules/playwright');
 (async () => {
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--no-sandbox'] });
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
@@ -8,6 +8,8 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
   page.on('pageerror', e => errs.push('PAGEERR: ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 4).join('\n')));
   await page.goto('http://localhost:8765/index.html');
   await page.waitForTimeout(500);
+  await page.screenshot({ path: '/tmp/s_title.png' });
+  await page.click('[data-act="pick-path"][data-v="screen"]'); await page.waitForTimeout(200);
   await page.screenshot({ path: '/tmp/s_home.png' });
   await page.click('[data-act="tab"][data-v="free"]'); await page.waitForTimeout(200);
   await page.screenshot({ path: '/tmp/s_free.png', fullPage: false });
@@ -17,7 +19,9 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
   await page.screenshot({ path: '/tmp/s_settings.png' });
   await page.click('[data-act="tab"][data-v="practice"]'); await page.waitForTimeout(200);
   // start packet
-  await page.click('[data-act="start-packet"]'); await page.waitForTimeout(1500);
+  await page.click('[data-act="change-path"]'); await page.waitForTimeout(200); await page.click('[data-act="pick-path"][data-v="guitar"]'); await page.waitForTimeout(200); await page.screenshot({ path: '/tmp/s_home_guitar.png' });
+  await page.click('[data-act="change-path"]'); await page.waitForTimeout(200); await page.click('[data-act="pick-path"][data-v="screen"]'); await page.waitForTimeout(200);
+  await page.click('[data-act="start-screen"]'); await page.waitForTimeout(1500);
   await page.screenshot({ path: '/tmp/s_sess1.png' });
   // solve prompts by tapping targets
   for (let i = 0; i < 3; i++) {

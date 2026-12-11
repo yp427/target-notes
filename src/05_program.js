@@ -2,28 +2,28 @@
 var CT = (typeof CT !== 'undefined') ? CT : {};
 (function () {
   const STEPS = [
-    { key: 'tR', track: 'screen', cat: 'Screen', title: 'Find all roots', kind: 'task', mode: 'screen', tasks: ['R'], core: true, blurb: 'A random key and shape each question. Tap every root in the position.' },
-    { key: 't3', track: 'screen', cat: 'Screen', title: 'Find all 3rds', kind: 'task', mode: 'screen', tasks: ['3'], core: true, blurb: 'Tap every 3rd in the position. Nothing is marked.' },
-    { key: 't5', track: 'screen', cat: 'Screen', title: 'Find all 5ths', kind: 'task', mode: 'screen', tasks: ['5'], core: true, blurb: 'Tap every 5th in the position.' },
-    { key: 'tR3', track: 'screen', cat: 'Screen', title: 'Roots, then 3rds', kind: 'task', mode: 'screen', tasks: ['R', '3'], core: true, blurb: 'All the roots first, then all the 3rds.' },
-    { key: 'tR5', track: 'screen', cat: 'Screen', title: 'Roots, then 5ths', kind: 'task', mode: 'screen', tasks: ['R', '5'], core: true, blurb: 'All the roots first, then all the 5ths.' },
-    { key: 't35', track: 'screen', cat: 'Screen', title: '3rds, then 5ths', kind: 'task', mode: 'screen', tasks: ['3', '5'], core: true, blurb: 'All the 3rds first, then all the 5ths.' },
-    { key: 'tR35', track: 'screen', cat: 'Screen', title: 'Roots, 3rds, 5ths', kind: 'task', mode: 'screen', tasks: ['R', '3', '5'], core: true, blurb: 'The whole chord, one degree at a time, in order.' },
-    { key: 'play3', track: 'play', cat: 'Play', title: 'Play a 3rd', kind: 'degree', mode: 'play', degs: ['3'], core: true, blurb: 'Play any 3rd in the position, fast.' },
-    { key: 'play5', track: 'play', cat: 'Play', title: 'Play a 5th', kind: 'degree', mode: 'play', degs: ['5'], core: true, blurb: 'Play any 5th in the position, fast.' },
-    { key: 'playmix', track: 'play', cat: 'Play', title: 'Call and response', kind: 'degree', mode: 'play', degs: ['R', '3', '5'], core: true, blurb: 'Root, 3rd or 5th, called at random.' },
-    { key: 'sweep', track: 'play', cat: 'Play', title: 'Sweeps', kind: 'sweep', mode: 'play', degs: ['R', '3', '5'], core: true, blurb: 'Play every one of a degree, low to high, then back down.' },
-    { key: 'L1r', track: 'play', cat: 'Land', rung: 1, title: 'One chord · root', kind: 'land', plan: 'fixed', deg: 'R', core: true, blurb: 'Land the root on beat 1 as the loop comes around.' },
-    { key: 'L1t', track: 'play', cat: 'Land', rung: 1, title: 'One chord · 3rd', kind: 'land', plan: 'fixed', deg: '3', core: true, blurb: 'Land the 3rd on beat 1.' },
-    { key: 'L1f', track: 'play', cat: 'Land', rung: 1, title: 'One chord · 5th', kind: 'land', plan: 'fixed', deg: '5', core: true, blurb: 'Land the 5th on beat 1.' },
-    { key: 'L1a', track: 'play', cat: 'Land', rung: 1, title: 'One chord · announced', kind: 'land', plan: 'announced', core: true, blurb: 'The target changes each loop and is shown ahead.' },
-    { key: 'L1l', track: 'play', cat: 'Land', rung: 1, title: 'One chord · called live', kind: 'land', plan: 'live', core: true, blurb: 'The target appears two beats before the landing.' },
-    { key: 'L2a', track: 'play', cat: 'Land', rung: 2, title: 'I–IV · announced', kind: 'land', plan: 'announced', core: true, blurb: 'Two chords, two bars each. Land on both.' },
-    { key: 'L2l', track: 'play', cat: 'Land', rung: 2, title: 'I–IV · called live', kind: 'land', plan: 'live', core: true, blurb: 'Targets appear two beats ahead.' },
-    { key: 'L3a', track: 'play', cat: 'Land', rung: 3, title: 'ii–V–I · announced', kind: 'land', plan: 'announced', core: false, blurb: 'Land on the I chord.' },
-    { key: 'L3l', track: 'play', cat: 'Land', rung: 3, title: 'ii–V–I · called live', kind: 'land', plan: 'live', core: false, blurb: 'Land on the I chord, target called late.' },
-    { key: 'L4a', track: 'play', cat: 'Land', rung: 4, title: 'Four chords · announced', kind: 'land', plan: 'announced', core: false, blurb: 'Land on every chord change.' },
-    { key: 'L4l', track: 'play', cat: 'Land', rung: 4, title: 'Four chords · called live', kind: 'land', plan: 'live', core: false, blurb: 'Land on every chord change, targets called live.' }
+    { key: 'tR', track: 'screen', cat: 'Screen', title: 'Find all roots', kind: 'task', mode: 'screen', tasks: ['R'], core: true, blurb: 'A random key and shape each question. Tap every root in the position.', how: 'A chord name and shape appear above an empty fretboard. Tap every root of that chord inside the shape. When you\'ve found them all, the next question starts.' },
+    { key: 't3', track: 'screen', cat: 'Screen', title: 'Find all 3rds', kind: 'task', mode: 'screen', tasks: ['3'], core: true, blurb: 'Tap every 3rd in the position. Nothing is marked.', how: 'Tap every 3rd of the named chord inside the shape. Nothing is marked, so work it out from the chord and shape. Show me reveals the answers and counts as a miss.' },
+    { key: 't5', track: 'screen', cat: 'Screen', title: 'Find all 5ths', kind: 'task', mode: 'screen', tasks: ['5'], core: true, blurb: 'Tap every 5th in the position.', how: 'Tap every 5th of the named chord inside the shape. Show me reveals the answers and counts as a miss.' },
+    { key: 'tR3', track: 'screen', cat: 'Screen', title: 'Roots, then 3rds', kind: 'task', mode: 'screen', tasks: ['R', '3'], core: true, blurb: 'All the roots first, then all the 3rds.', how: 'Tap all the roots first. Once they\'re found, tap all the 3rds. Tapping a 3rd while roots are still missing counts as a miss.' },
+    { key: 'tR5', track: 'screen', cat: 'Screen', title: 'Roots, then 5ths', kind: 'task', mode: 'screen', tasks: ['R', '5'], core: true, blurb: 'All the roots first, then all the 5ths.', how: 'Tap all the roots first, then all the 5ths. Order matters.' },
+    { key: 't35', track: 'screen', cat: 'Screen', title: '3rds, then 5ths', kind: 'task', mode: 'screen', tasks: ['3', '5'], core: true, blurb: 'All the 3rds first, then all the 5ths.', how: 'Tap all the 3rds first, then all the 5ths. Order matters.' },
+    { key: 'tR35', track: 'screen', cat: 'Screen', title: 'Roots, 3rds, 5ths', kind: 'task', mode: 'screen', tasks: ['R', '3', '5'], core: true, blurb: 'The whole chord, one degree at a time, in order.', how: 'Tap the whole chord one degree at a time: every root, then every 3rd, then every 5th.' },
+    { key: 'play3', track: 'play', cat: 'Guitar', title: 'Play a 3rd', kind: 'degree', mode: 'play', degs: ['3'], core: true, blurb: 'Play any 3rd in the position, fast.', how: 'A chord and shape appear on screen. Play any 3rd of that chord inside the shape. With the mic on, the app hears the note and moves on. Stuck? Tap Show me.' },
+    { key: 'play5', track: 'play', cat: 'Guitar', title: 'Play a 5th', kind: 'degree', mode: 'play', degs: ['5'], core: true, blurb: 'Play any 5th in the position, fast.', how: 'Play any 5th of the chord inside the shape. With the mic on, the app hears the note and moves on. Stuck? Tap Show me.' },
+    { key: 'playmix', track: 'play', cat: 'Guitar', title: 'Call and response', kind: 'degree', mode: 'play', degs: ['R', '3', '5'], core: true, blurb: 'Root, 3rd or 5th, called at random.', how: 'Each prompt asks for a root, 3rd or 5th at random. Read the prompt, then play that note inside the shape.' },
+    { key: 'sweep', track: 'play', cat: 'Guitar', title: 'Sweeps', kind: 'sweep', mode: 'play', degs: ['R', '3', '5'], core: true, blurb: 'Play every one of a degree, low to high, then back down.', how: 'Play every note of the asked degree in the shape, one at a time, lowest pitch to highest. Then play them back down. The dots on screen fill in as each note is heard.' },
+    { key: 'L1r', track: 'play', cat: 'Land', rung: 1, title: 'One chord · root', kind: 'land', plan: 'fixed', deg: 'R', core: true, blurb: 'Land the root on beat 1 as the loop comes around.', how: 'A backing band loops one chord. Play the root so it sounds on beat 1, the first beat of each loop. The chart shows the chord, the target and the beat.' },
+    { key: 'L1t', track: 'play', cat: 'Land', rung: 1, title: 'One chord · 3rd', kind: 'land', plan: 'fixed', deg: '3', core: true, blurb: 'Land the 3rd on beat 1.', how: 'Same loop. Play the 3rd so it sounds on beat 1 each time the loop comes around.' },
+    { key: 'L1f', track: 'play', cat: 'Land', rung: 1, title: 'One chord · 5th', kind: 'land', plan: 'fixed', deg: '5', core: true, blurb: 'Land the 5th on beat 1.', how: 'Same loop. Play the 5th on beat 1 each time the loop comes around.' },
+    { key: 'L1a', track: 'play', cat: 'Land', rung: 1, title: 'One chord · announced', kind: 'land', plan: 'announced', core: true, blurb: 'The target changes each loop and is shown ahead.', how: 'The target note changes every loop and is shown on the chart before it arrives. Read ahead and land it on beat 1.' },
+    { key: 'L1l', track: 'play', cat: 'Land', rung: 1, title: 'One chord · called live', kind: 'land', plan: 'live', core: true, blurb: 'The target appears two beats before the landing.', how: 'The target stays hidden until two beats before beat 1. React quickly and land it.' },
+    { key: 'L2a', track: 'play', cat: 'Land', rung: 2, title: 'I–IV · announced', kind: 'land', plan: 'announced', core: true, blurb: 'Two chords, two bars each. Land on both.', how: 'Two chords, two bars each. Land the shown target on beat 1 of each chord.' },
+    { key: 'L2l', track: 'play', cat: 'Land', rung: 2, title: 'I–IV · called live', kind: 'land', plan: 'live', core: true, blurb: 'Targets appear two beats ahead.', how: 'Two chords. Each target appears two beats before its chord. Land it on beat 1.' },
+    { key: 'L3a', track: 'play', cat: 'Land', rung: 3, title: 'ii–V–I · announced', kind: 'land', plan: 'announced', core: false, blurb: 'Land on the I chord.', how: 'A ii, V, I progression. Land the shown target when the I chord arrives.' },
+    { key: 'L3l', track: 'play', cat: 'Land', rung: 3, title: 'ii–V–I · called live', kind: 'land', plan: 'live', core: false, blurb: 'Land on the I chord, target called late.', how: 'A ii, V, I progression. The target for the I chord appears two beats early.' },
+    { key: 'L4a', track: 'play', cat: 'Land', rung: 4, title: 'Four chords · announced', kind: 'land', plan: 'announced', core: false, blurb: 'Land on every chord change.', how: 'Four chords in a loop. Land the shown target on every chord change.' },
+    { key: 'L4l', track: 'play', cat: 'Land', rung: 4, title: 'Four chords · called live', kind: 'land', plan: 'live', core: false, blurb: 'Land on every chord change, targets called live.', how: 'Four chords in a loop. Each target appears two beats before its chord.' }
   ];
   const stepDef = k => STEPS.find(s => s.key === k);
   const stepIdx = k => STEPS.findIndex(s => s.key === k);
@@ -66,7 +66,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   function screenFrontier(prog) { const s = SCREEN.find(x => !isMastered(prog, SCR, x.key)); return s ? { unitId: SCR, stepKey: s.key } : null; }
   function planScreen(prog, st, count, stepKey) {
     const f = screenFrontier(prog), key = stepKey || (f && f.stepKey) || SCREEN[SCREEN.length - 1].key;
-    return { unitId: SCR, segs: [{ unitId: SCR, stepKey: key, count, sec: 3600, role: 'main' }], count, main: key, screen: true };
+    return { unitId: SCR, segs: [{ unitId: SCR, stepKey: key, count, sec: 36000, role: 'main' }], count, main: key, screen: true };
   }
   function masteredList(prog, u) { return STEPS.filter(s => isMastered(prog, u, s.key)).map(s => s.key); }
 
@@ -80,36 +80,13 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     return 0;
   }
 
-  // ---- packets ----
-  function planPacket(prog, st, minutes, unitOverride) {
+  // ---- guitar sessions: one step, a fixed number of prompts ----
+  function planGuitar(prog, st, count, unitOverride) {
     const f = frontier(prog, st);
-    if (!f) return null;
+    if (!f && !unitOverride) return null;
     const unitId = unitOverride || f.unitId;
-    const main = stepDef(unitOverride ? (CORE.concat(ADV).find(s => !isMastered(prog, unitId, s.key) && stepUnlocked(prog, unitId, s.key, st)) || stepDef('L1r')).key : f.stepKey);
-    const mastered = masteredList(prog, unitId).filter(k => k !== main.key);
-    let review = null;
-    if (mastered.length) {
-      const other = mastered.filter(k => stepDef(k).kind !== main.kind || stepDef(k).mode !== main.mode);
-      const pool = other.length ? other : mastered;
-      review = pool[Math.floor(Math.random() * pool.length)];
-    } else if (CT.UNITS.findIndex(x => x.id === unitId) > 0) {
-      const pu = CT.UNITS[CT.UNITS.findIndex(x => x.id === unitId) - 1].id, pm = masteredList(prog, pu);
-      if (pm.length) { return mkPlan(unitId, main, { unit: pu, key: pm[pm.length - 1] }, minutes); }
-    }
-    return mkPlan(unitId, main, review ? { unit: unitId, key: review } : null, minutes);
-  }
-  function mkPlan(unitId, main, rev, minutes) {
-    const segs = [];
-    const total = minutes * 60;
-    const wantsJam = minutes >= 15;
-    let revSec = 0, jamSec = 0;
-    if (rev && minutes >= 10) revSec = minutes >= 15 ? 150 : 100;
-    if (wantsJam) jamSec = 150;
-    const mainSec = total - revSec - jamSec;
-    if (rev && revSec) segs.push({ unitId: rev.unit, stepKey: rev.key, sec: revSec, role: 'review' });
-    segs.push({ unitId, stepKey: main.key, sec: mainSec, role: 'main' });
-    if (jamSec) segs.push({ unitId, stepKey: 'jam', sec: jamSec, role: 'jam' });
-    return { unitId, segs, minutes, main: main.key };
+    const main = unitOverride ? (CORE.concat(ADV).find(s => !isMastered(prog, unitId, s.key) && stepUnlocked(prog, unitId, s.key, st)) || stepDef('L1r')) : stepDef(f.stepKey);
+    return { unitId, segs: [{ unitId, stepKey: main.key, count, sec: 36000, role: 'main' }], count, main: main.key };
   }
 
   // ---- evaluation ----
@@ -192,6 +169,6 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     return { core: done / CORE.length, adv: adv / ADV.length, coreDone: done, coreTotal: CORE.length, advDone: adv, advTotal: ADV.length };
   }
 
-  Object.assign(CT, { SCREEN, PLAY, SCR, screenFrontier, planScreen, needFor, STEPS, stepDef, CORE, ADV, isMastered, coreDone, unitUnlocked, stepUnlocked, frontier, planPacket, evalSegment, recordResult, stepStatus, unitProgress, tierOf, tierKey, median });
+  Object.assign(CT, { SCREEN, PLAY, SCR, screenFrontier, planScreen, needFor, STEPS, stepDef, CORE, ADV, isMastered, coreDone, unitUnlocked, stepUnlocked, frontier, planGuitar, evalSegment, recordResult, stepStatus, unitProgress, tierOf, tierKey, median });
   if (typeof module !== 'undefined') module.exports = CT;
 })();

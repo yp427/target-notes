@@ -2,8 +2,8 @@
 (function () {
   const U = CT.ui, { $, $$, esc, DEGCOL, boardSVG, boardOrient, fmtMs, pct, mmss, fmtDate } = U;
   const A = {
-    tab: 'practice', settings: CT.settings(), unitSel: null, sheet: null, session: null, ctx: null, mic: null, band: null,
-    free: { drill: 'find', task: 't3', degs: ['3'], unit: 'ALL', quality: 'major', minutes: -20, count: 0, rung: 1, plan: 'announced', deg: '3' },
+    tab: 'practice', pathway: null, settings: CT.settings(), unitSel: null, sheet: null, session: null, ctx: null, mic: null, band: null,
+    free: { drill: null, task: 't3', degs: ['3'], unit: 'ALL', quality: 'major', count: 20, rung: 1, plan: 'announced', deg: '3' },
     logDays: 7, result: null, wake: null, lastSig: '', landSig: '', boardSig: '', pendingMinutes: null, cal: {}
   };
   window.A = A;
@@ -51,48 +51,82 @@
   const COUNTS = [10, 20, 30, 40, 50];
   // ------------------------------------------------------------------ HOME
   function qualityLabel(q) { return q === 'major' ? 'Major' : q === 'minor' ? 'Minor' : 'Mix'; }
+  const PATHS = {
+    screen: { name: 'Screen', line: 'Tap chord tones on a fretboard diagram. No guitar needed.' },
+    guitar: { name: 'Guitar', line: 'Play chord tones on your guitar. The app listens through the mic, or you mark each answer yourself.' }
+  };
+  const micReady = () => !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  const MIC_NOTE = 'The mic only works when the app is opened from an https web address. Here it will switch to self-grading: you play the note, then tap Got it or Missed.';
+  const LEGEND = `<div class="legend"><span><i style="background:var(--R)"></i>Root</span><span><i style="background:var(--T)"></i>3rd</span><span><i style="background:var(--F)"></i>5th</span></div>`;
+  function titleHTML() {
+    let h = `<div class="title"><div class="logo"><i style="background:var(--R)"></i><i style="background:var(--T)"></i><i style="background:var(--F)"></i></div><h1>Target Notes</h1>
+      <div class="sub" style="font-size:15px">Learn where the root, 3rd and 5th of every chord sit inside the five CAGED shapes.</div></div>`;
+    const act = CT.activeStore.get();
+    if (act) h += `<div class="card"><div class="row"><div class="grow"><b>Session paused</b><div class="small">${esc(act.cfg.title || 'Practice')}</div></div><button class="btn primary sm" data-act="resume-active">Resume</button><button class="btn sm ghost" data-act="drop-active">✕</button></div></div>`;
+    h += `<h2>Choose your pathway</h2>`;
+    ['screen', 'guitar'].forEach(k => {
+      const P = PATHS[k];
+      h += `<button class="card path${A.settings.pathway === k ? ' last' : ''}" data-act="pick-path" data-v="${k}"><div class="row"><div class="grow"><b style="font-size:19px">${P.name}</b><div class="sub" style="margin-top:3px">${P.line}</div></div><span class="small" style="font-size:20px">›</span></div></button>`;
+    });
+    h += `<h2>How it works</h2><div class="card read">
+      <p>Each question names a chord, like <b>A major</b>, and a CAGED shape, like <b>E shape</b>. The diagram shows the frets that shape covers. Strings run left to right from low E to high e, and fret numbers are on the side.</p>
+      <p>Your job is to find the chord tones inside that window. Colours stay the same everywhere:</p>${LEGEND}
+      <p>Each session is a set number of prompts, 20 by default, which you can change before you start. Screen levels are untimed: score 90% or better to pass. On Guitar, timing counts: each note has to be played promptly, and landings over the band have to hit the beat.</p>
+      <p>You can switch pathway any time from the Practice tab.</p></div>`;
+    return h;
+  }
   function homeHTML() {
-    const st = A.settings, prog = CT.progressStore.get(), f = CT.frontier(prog, st), act = CT.activeStore.get();
-    const S = CT.summarize({ log: CT.log.all(), sessions: CT.sessionsStore.all(), days: 7, speedMs: st.speedMs });
-    let h = `<h1>Chord Tones</h1><div class="sub">${S.streak ? S.streak + '-day streak · ' : ''}${S.minutes} min this week</div><div class="sep"></div>`;
+    const st = A.settings, prog = CT.progressStore.get(), act = CT.activeStore.get();
+    const path = A.pathway || 'screen', P = PATHS[path];
+    const S = CT.summarize({ log: CT.log.all(), sessions: CT.sessionsStore.all(), days: 7 });
+    let h = `<div class="row"><div class="grow"><h1>Target Notes</h1><div class="sub">${P.name} pathway${S.streak ? ' · ' + S.streak + '-day streak' : ''}</div></div><button class="btn sm" data-act="change-path">Switch to ${path === 'screen' ? 'Guitar' : 'Screen'}</button></div><div class="sep"></div>`;
     if (act) {
       const seg = act.cfg.segments[act.segIdx] || act.cfg.segments[0];
-      h += `<div class="card"><div class="row"><div class="grow"><b>Session paused</b><div class="small">${esc(act.cfg.title || 'Practice')} · segment ${act.segIdx + 1} of ${act.cfg.segments.length}</div></div><button class="btn primary sm" data-act="resume-active">Resume</button><button class="btn sm ghost" data-act="drop-active">✕</button></div></div>`;
+      h += `<div class="card"><div class="row"><div class="grow"><b>Session paused</b><div class="small">${esc(act.cfg.title || 'Practice')}</div></div><button class="btn primary sm" data-act="resume-active">Resume</button><button class="btn sm ghost" data-act="drop-active">✕</button></div></div>`;
     }
-    const fs = CT.screenFrontier(prog);
-    if (fs) {
-      const s0 = CT.stepDef(fs.stepKey), done = CT.SCREEN.filter(x => CT.isMastered(prog, 'ALL', x.key)).length;
-      h += `<div class="card hero"><div class="small">SCREEN · LEVEL ${done + 1} OF ${CT.SCREEN.length}</div><div class="big-n" style="font-size:24px;margin:2px 0">${esc(s0.title)}</div><div class="sub">${esc(s0.blurb)}</div>
-        <div class="field"><label>Questions</label>${seg('set-screen', 'screenCount', COUNTS.map(c => [c, String(c)]), st.screenCount)}</div>
-        <div class="field"><label>Chord quality</label>${seg('set', 'quality', [['major', 'Major'], ['minor', 'Minor'], ['mix', 'Mix']], st.quality)}</div>
-        <button class="btn primary block" data-act="start-screen">Start ${st.screenCount} questions</button></div>`;
-    } else h += `<div class="card hero"><b>All screen levels passed</b><div class="sub">Retake any level below, or use Free practice.</div></div>`;
-    if (f) {
-      const u = CT.unitById(f.unitId), s = CT.stepDef(f.stepKey), stt = CT.stepStatus(prog, f.unitId, f.stepKey, st);
-      h += `<div class="card hero"><div class="small">PLAY · NEXT UP</div><div class="big-n" style="font-size:24px;margin:2px 0">${esc(u.name)} · ${esc(s.title)}</div><div class="sub">${esc(s.blurb)}</div>
-        <div class="row" style="margin-top:8px"><span class="small">Clean sessions needed</span><span class="pips">${pips(stt)}</span></div>
-        <div class="field"><label>Packet length</label>${seg('set-packet', 'packetMin', [[5, '5 min'], [10, '10 min'], [15, '15 min']], st.packetMin)}</div>
-        <div class="row"><div class="grow field" style="margin:0"><label>Input</label>${seg('set', 'input', [['mic', 'Mic'], ['self', 'Self-grade']], st.input)}</div></div>
-        <div class="sep"></div><button class="btn primary block" data-act="start-packet">Start ${st.packetMin}-minute packet</button></div>`;
-    } else h += `<div class="card hero"><b>Every play step is mastered</b><div class="sub">Use Free practice to keep sharpening, or retake any step below.</div></div>`;
+    const countField = `<div class="field"><label>Prompts</label>${seg('set', 'promptCount', COUNTS.map(c => [c, String(c)]), st.promptCount)}</div>`;
+    const qualField = `<div class="field"><label>Chord quality</label>${seg('set', 'quality', [['major', 'Major'], ['minor', 'Minor'], ['mix', 'Mix']], st.quality)}</div>`;
+    if (path === 'screen') {
+      const fs = CT.screenFrontier(prog);
+      if (fs) {
+        const s0 = CT.stepDef(fs.stepKey), done = CT.SCREEN.filter(x => CT.isMastered(prog, 'ALL', x.key)).length;
+        h += `<div class="card hero"><div class="small">LEVEL ${done + 1} OF ${CT.SCREEN.length}</div><div class="big-n" style="font-size:24px;margin:2px 0">${esc(s0.title)}</div><div class="how">${esc(s0.how)}</div>
+          <div class="small" style="margin-top:6px">Pass with ${st.accPct}% of taps correct over at least 10 prompts.</div>
+          ${countField}${qualField}
+          <button class="btn primary block" data-act="start-screen">Start ${st.promptCount} prompts</button></div>`;
+      } else h += `<div class="card hero"><b>All screen levels passed</b><div class="sub">Retake any level below, or try the Free tab.</div></div>`;
+    } else {
+      const f = CT.frontier(prog, st);
+      if (!micReady() && st.input === 'mic') h += `<div class="notice">${MIC_NOTE}</div>`;
+      if (f) {
+        const u = CT.unitById(f.unitId), s = CT.stepDef(f.stepKey), stt = CT.stepStatus(prog, f.unitId, f.stepKey, st);
+        h += `<div class="card hero"><div class="small">NEXT UP · ${esc(u.name.toUpperCase())} POSITION</div><div class="big-n" style="font-size:24px;margin:2px 0">${esc(s.title)}</div><div class="how">${esc(s.how)}</div>
+          <div class="row" style="margin-top:8px"><span class="small">Passing sessions needed</span><span class="pips">${pips(stt)}</span></div>
+          <div class="small" style="margin-top:6px">A session passes at ${st.accPct}% accuracy ${s.kind === 'land' ? 'with landings averaging within 170 ms of the beat' : 'with each note played within ' + ((st.speedMs + 500) / 1000).toFixed(1) + ' s'}.</div>
+          ${countField}
+          <div class="field"><label>How answers are checked</label>${seg('set', 'input', [['mic', 'Mic listens'], ['self', 'I mark them']], st.input)}</div>
+          <div class="sep"></div><button class="btn primary block" data-act="start-guitar">Start ${st.promptCount} prompts</button></div>`;
+        if (st.input === 'mic' && !st.calibrated) h += `<div class="small" style="margin:-2px 4px 10px">First time with the mic? Run Settings › Calibrate microphone so it can tell your guitar from room noise.</div>`;
+      } else h += `<div class="card hero"><b>Every guitar step is mastered</b><div class="sub">Retake any step below, or use the Free tab.</div></div>`;
+    }
     // path
-    const tab = A.pathTab || (fs ? 'screen' : 'play');
-    h += `<h2>Path</h2><div class="field">${seg('path-tab', 'v', [['screen', 'Screen'], ['play', 'Play']], tab)}</div>`;
+    const f = CT.frontier(prog, st), fs = CT.screenFrontier(prog);
+    h += `<h2>All ${path === 'screen' ? 'levels' : 'steps'}</h2>`;
     const sel = A.unitSel || (f ? f.unitId : CT.UNITS[0].id);
-    if (tab === 'play') h += `<div class="unitrow">${CT.UNITS.map((u, i) => {
+    if (path === 'guitar') h += `<div class="small" style="margin:-2px 2px 8px">Positions unlock in order. Tap one to see its steps.</div><div class="unitrow">${CT.UNITS.map((u, i) => {
       const unl = CT.unitUnlocked(prog, i, st), up = CT.unitProgress(prog, u.id);
       return `<button class="unit${u.id === sel ? ' on' : ''}${unl ? '' : ' lock'}" data-act="unit" data-u="${u.id}"><b>${u.name}</b><span>${up.coreDone}/${up.coreTotal}${up.advDone ? ' +' + up.advDone : ''}${unl ? '' : ' · locked'}</span><div class="meter"><i style="width:${Math.round(up.core * 100)}%"></i></div></button>`;
     }).join('')}</div>`;
     h += `<div class="card" style="padding:4px 12px">`;
     let lastCat = '';
-    (tab === 'play' ? CT.PLAY : CT.SCREEN).forEach(s => {
-      const pu = tab === 'play' ? sel : 'ALL';
-      const cat = s.cat === 'Land' ? 'Land · ' + CT.RUNG_NAME[s.rung] : s.cat;
-      if (tab === 'play' && cat !== lastCat) { h += `<div class="small" style="padding:10px 4px 2px;letter-spacing:.06em">${cat.toUpperCase()}</div>`; lastCat = cat; }
-      const t = CT.stepStatus(prog, pu, s.key, st), isF = f && f.unitId === pu && f.stepKey === s.key || (tab === 'screen' && fs && fs.stepKey === s.key);
+    (path === 'guitar' ? CT.PLAY : CT.SCREEN).forEach(s => {
+      const pu = path === 'guitar' ? sel : 'ALL';
+      const cat = s.cat === 'Land' ? 'Land on the beat · ' + CT.RUNG_NAME[s.rung] : 'Find it on the guitar';
+      if (path === 'guitar' && cat !== lastCat) { h += `<div class="small" style="padding:10px 4px 2px;letter-spacing:.06em">${cat.toUpperCase()}</div>`; lastCat = cat; }
+      const t = CT.stepStatus(prog, pu, s.key, st), isF = f && f.unitId === pu && f.stepKey === s.key || (path === 'screen' && fs && fs.stepKey === s.key);
       const dot = t.mastered ? '<div class="dot m">✓</div>' : (t.unlocked ? `<div class="dot o">${isF ? '▸' : ''}</div>` : '<div class="dot l">·</div>');
-      const last = t.last ? (s.track === 'screen' ? `${pct(t.last.acc)} · ${t.last.n} questions` : `${pct(t.last.acc)}${t.last.speed != null ? ' · ' + (s.kind === 'land' ? Math.round(t.last.speed) + ' ms' : fmtMs(t.last.speed)) : ''}`) : '';
-      h += `<button class="step" data-act="open-step" data-u="${pu}" data-k="${s.key}">${dot}<div class="grow"><div style="font-weight:600">${esc(s.title)}${t.unlocked && !t.mastered && s.track !== 'screen' ? `<span class="pips">${pips(t)}</span>` : ''}</div>${last ? `<div class="small">${last}</div>` : ''}</div><span class="small">›</span></button>`;
+      const last = t.last ? `Last: ${pct(t.last.acc)} · ${t.last.n} prompts` : esc(s.blurb);
+      h += `<button class="step" data-act="open-step" data-u="${pu}" data-k="${s.key}">${dot}<div class="grow"><div style="font-weight:600">${esc(s.title)}${t.unlocked && !t.mastered && s.track !== 'screen' ? `<span class="pips">${pips(t)}</span>` : ''}</div><div class="small">${last}</div></div><span class="small">›</span></button>`;
     });
     h += `</div>`;
     return h;
@@ -100,53 +134,58 @@
   function pips(t) { let s = ''; for (let i = 0; i < t.need; i++) s += `<i class="${i < t.recentPass ? 'p' : ''}"></i>`; return s; }
 
   // ------------------------------------------------------------------ FREE
-  const DRILLS = [['find', 'Find tasks', 'Roots, 3rds, 5ths, in order, on screen'], ['name', 'Name', 'Call the lit-up note'], ['build', 'Rebuild', 'Tap every chord tone'], ['call', 'Call and response', 'Play a degree on the guitar'], ['both', 'Find, then play', 'Screen plus guitar'], ['sweep', 'Sweeps', 'Low to high and back'], ['land', 'Land on the beat', 'Backing track, one chord to four']];
+  const DRILLS = [
+    ['find', 'Find tasks', 'screen', 'Tap the asked chord tones on the diagram. Pick which task below.'],
+    ['name', 'Name the note', 'screen', 'One fret is marked with a ?. Tap Root, 3rd or 5th to say which chord tone it is.'],
+    ['build', 'Rebuild the chord', 'screen', 'Tap every root, 3rd and 5th in the shape, in any order.'],
+    ['call', 'Call and response', 'guitar', 'The screen names a chord tone. Play it on the guitar inside the shown shape.'],
+    ['both', 'Find, then play', 'guitar', 'Tap every note of the asked degree on the diagram, then play one of them on the guitar.'],
+    ['sweep', 'Sweeps', 'guitar', 'Play every note of one degree in the shape, low to high, then back down.'],
+    ['land', 'Land on the beat', 'guitar', 'A backing band plays. Play the target chord tone so it sounds on beat 1 of the chord.']
+  ];
   function freeHTML() {
-    const f = A.free, st = A.settings;
+    const f = A.free, st = A.settings, path = A.pathway || 'screen';
+    const list = DRILLS.filter(d => d[2] === path);
+    if (!f.drill || !list.some(d => d[0] === f.drill)) f.drill = list[0][0];
     const multi = ['call', 'both', 'sweep'].indexOf(f.drill) >= 0;
     const scr = screenDrill(f.drill); const eu = (!scr && f.unit === 'ALL') ? 'C' : f.unit;
-    const plays = ['call', 'both', 'sweep', 'land'].indexOf(f.drill) >= 0;
-    let h = `<h1>Free practice</h1><div class="sub">Anything, in any order. Logged, but it doesn't move the path.</div>`;
-    h += `<h2>Drill</h2><div class="card" style="padding:4px 12px">${DRILLS.map(d => `<button class="step" data-act="free-set" data-k="drill" data-v="${d[0]}"><div class="dot${f.drill === d[0] ? ' m' : ''}">${f.drill === d[0] ? '✓' : ''}</div><div class="grow"><div style="font-weight:600">${d[1]}</div><div class="small">${d[2]}</div></div></button>`).join('')}</div>`;
+    let h = `<h1>Free practice</h1><div class="sub">Pick any drill, position and settings. Results are logged but don't unlock levels.</div>`;
+    h += `<h2>Drill</h2><div class="card" style="padding:4px 12px">${list.map(d => `<button class="step" data-act="free-set" data-k="drill" data-v="${d[0]}"><div class="dot${f.drill === d[0] ? ' m' : ''}">${f.drill === d[0] ? '✓' : ''}</div><div class="grow"><div style="font-weight:600">${d[1]}</div><div class="small">${d[3]}</div></div></button>`).join('')}</div>`;
     if (f.drill === 'find') h += `<h2>Task</h2><div class="chips">${CT.SCREEN.map(t => chip('free-task', `data-v="${t.key}"`, esc(t.title), f.task === t.key)).join('')}</div>`;
     h += `<h2>Position</h2><div class="chips">${(scr ? [{ id: 'ALL', name: 'Mixed shapes' }] : []).concat(CT.UNITS).map(u => chip('free-set', `data-k="unit" data-v="${u.id}"`, u.name, eu === u.id)).join('')}</div>`;
     h += `<div class="field"><label>Chord quality</label>${seg('free-set', 'quality', [['major', 'Major'], ['minor', 'Minor'], ['mix', 'Mix']], f.quality)}</div>`;
-    if (multi) h += `<div class="field"><label>Degrees</label><div class="chips">${['R', '3', '5'].map(d => chip('free-deg', `data-v="${d}"`, `<span class="dg-${d}">${d === '3' && f.quality === 'minor' ? '♭3' : d}</span>`, f.degs.indexOf(d) >= 0)).join('')}</div></div>`;
+    if (multi) h += `<div class="field"><label>Degrees to ask for</label><div class="chips">${['R', '3', '5'].map(d => chip('free-deg', `data-v="${d}"`, `<span class="dg-${d}">${d === '3' && f.quality === 'minor' ? '♭3' : d}</span>`, f.degs.indexOf(d) >= 0)).join('')}</div></div>`;
     if (f.drill === 'land') {
       h += `<h2>Backing track</h2><div class="field"><label>Loop</label><div class="chips">${[1, 2, 3, 4].map(r => chip('free-set', `data-k="rung" data-v="${r}"`, CT.RUNG_NAME[r], f.rung === r)).join('')}</div></div>`;
-      h += `<div class="field"><label>Targets</label>${seg('free-set', 'plan', [['fixed', 'One degree'], ['announced', 'Announced'], ['live', 'Called live']], f.plan)}</div>`;
+      h += `<div class="field"><label>Targets</label>${seg('free-set', 'plan', [['fixed', 'One degree'], ['announced', 'Shown ahead'], ['live', 'Called live']], f.plan)}</div>`;
       if (f.plan === 'fixed') h += `<div class="field"><label>Degree</label><div class="chips">${['R', '3', '5'].map(d => chip('free-set', `data-k="deg" data-v="${d}"`, `<span class="dg-${d}">${d}</span>`, f.deg === d)).join('')}</div></div>`;
       h += `<div class="field"><label>Style</label><div class="chips">${Object.values(CT.STYLES).map(s => chip('set', `data-k="style" data-v="${s.id}"`, s.name, st.style === s.id)).join('')}</div></div>`;
-      h += `<div class="field"><label>Timing</label>${seg('set', 'timing', [['beat', 'On the beat'], ['anticip', 'Anticipate'], ['either', 'Either']], st.timing)}</div>`;
+      h += `<div class="field"><label>Where to land</label>${seg('set', 'timing', [['beat', 'On beat 1'], ['anticip', 'Just before'], ['either', 'Either']], st.timing)}</div>`;
       h += range('tempoAdj', 'Tempo adjust', -20, 30, 1, RANGEFMT.tempoAdj);
       if (f.rung === 1) h += `<div class="field"><label>Loop length</label>${seg('set', 'loopBars', [[2, '2 bars'], [4, '4 bars'], [8, '8 bars']], st.loopBars)}</div>`;
       if (f.rung === 4) h += `<div class="field"><label>Bars per chord</label>${seg('set', 'barsEach', [[1, '1 bar'], [2, '2 bars']], st.barsEach)}</div>`;
     }
-    {
-      const mins = [[5, '5 min'], [10, '10 min'], [15, '15 min']], cnts = COUNTS.map(c => [-c, c + (scr ? '' : ' prompts')]);
-      const opts = f.drill === 'land' ? mins : scr ? cnts : mins.concat(cnts);
-      const cur = f.drill === 'land' ? (f.minutes < 0 ? 10 : f.minutes) : scr ? (f.minutes > 0 ? -20 : f.minutes) : f.minutes;
-      h += `<h2>Session</h2><div class="field"><label>${scr ? 'Questions' : 'Length'}</label><div class="chips">${opts.map(o => chip('free-set', `data-k="minutes" data-v="${o[0]}"`, o[1], cur === o[0])).join('')}</div></div>`;
+    h += `<h2>Session</h2><div class="field"><label>${f.drill === 'land' ? 'Landings' : 'Prompts'}</label>${seg('free-set', 'count', COUNTS.map(c => [c, String(c)]), f.count)}</div>`;
+    if (!scr) {
+      h += `<div class="field"><label>How answers are checked</label>${seg('set', 'input', [['mic', 'Mic listens'], ['self', 'I mark them']], st.input)}</div>`;
+      if (!micReady() && st.input === 'mic') h += `<div class="notice">${MIC_NOTE}</div>`;
     }
-    if (plays) h += `<div class="field"><label>Input</label>${seg('set', 'input', [['mic', 'Mic'], ['self', 'Self-grade']], st.input)}</div>`;
-    h += `<div class="sep"></div><button class="btn primary block" data-act="free-start">Start</button><div class="sep"></div>`;
+    h += `<div class="sep"></div><button class="btn primary block" data-act="free-start">Start ${f.count} ${f.drill === 'land' ? 'landings' : 'prompts'}</button><div class="sep"></div>`;
     return h;
   }
   function freeCfg() {
     const f = A.free, st = A.settings;
     const specs = { find: { kind: 'task', mode: 'screen', tasks: (CT.stepDef(f.task) || CT.stepDef('t3')).tasks, key: f.task }, call: { kind: 'degree', mode: 'play' }, both: { kind: 'degree', mode: 'both' }, name: { kind: 'name', mode: 'screen' }, build: { kind: 'build', mode: 'screen' }, sweep: { kind: 'sweep', mode: 'play' }, land: { kind: 'land', mode: 'play', rung: f.rung, plan: f.plan, deg: f.deg } };
-    const spec = Object.assign({ degs: f.degs.length ? f.degs.slice() : ['3'] }, specs[f.drill]);
-    if (f.drill === 'name' || f.drill === 'build') spec.degs = ['R', '3', '5'];
-    const title = (f.drill === 'find' ? (CT.stepDef(f.task) || CT.stepDef('t3')).title : DRILLS.find(d => d[0] === f.drill)[1]) + (f.drill === 'land' ? ' · ' + CT.RUNG_NAME[f.rung] : '');
-    const scr = screenDrill(f.drill), unitId = (!scr && f.unit === 'ALL') ? 'C' : f.unit;
-    if (scr && f.minutes > 0) f.minutes = -20;
-    const countMode = f.minutes < 0 && f.drill !== 'land';
-    return { kind: 'free', title, quality: f.quality, style: st.style, input: st.input, gated: false, segments: [{ unitId, stepKey: null, spec, sec: countMode ? 3600 : Math.abs(f.minutes) * 60, count: countMode ? -f.minutes : 0, role: 'main', title }] };
+    const drill = f.drill || 'find';
+    const spec = Object.assign({ degs: f.degs.length ? f.degs.slice() : ['3'] }, specs[drill]);
+    if (drill === 'name' || drill === 'build') spec.degs = ['R', '3', '5'];
+    const title = (drill === 'find' ? (CT.stepDef(f.task) || CT.stepDef('t3')).title : DRILLS.find(d => d[0] === drill)[1]) + (drill === 'land' ? ' · ' + CT.RUNG_NAME[f.rung] : '');
+    const scr = screenDrill(drill), unitId = (!scr && f.unit === 'ALL') ? 'C' : f.unit;
+    return { kind: 'free', title, quality: f.quality, style: st.style, input: scr ? 'self' : st.input, gated: false, segments: [{ unitId, stepKey: null, spec, sec: 36000, count: f.count || 20, role: 'main', title }] };
   }
   function packetCfg(plan) {
     const st = A.settings;
     const segs = plan.segs.map(s => {
-      if (s.stepKey === 'jam') return { unitId: s.unitId, stepKey: 'jam', spec: { kind: 'jam', mode: 'play', rung: 1, plan: 'fixed', deg: 'R' }, sec: s.sec, role: 'jam', title: 'Jam over the backing' };
       return { unitId: s.unitId, stepKey: s.stepKey, sec: s.sec, count: s.count, role: s.role, title: CT.stepDef(s.stepKey).title };
     });
     return { kind: 'guided', title: (plan.screen ? 'Screen' : CT.unitById(plan.unitId).name) + ' · ' + CT.stepDef(plan.main).title, quality: st.quality, style: st.style, input: st.input, gated: true, segments: segs };
@@ -184,7 +223,7 @@
       h += `<div class="u">${u.name}</div>`;
       ['R', '3', '5'].forEach(d => { const c = S.units[u.id][d]; h += `<div class="c" style="${heatColor(c.score)}">${c.n >= 3 && c.speed != null ? `<b>${(c.speed / 1000).toFixed(1)}s</b>${pct(c.acc)}` : '·'}</div>`; });
     });
-    h += `</div><div class="small" style="margin-top:8px">Green is quick and accurate, red is slow or error-prone. Cells fill in after 3 attempts.</div></div>`;
+    h += `</div><div class="small" style="margin-top:8px">Response time and accuracy per shape and chord tone. Green is quick and accurate, red is slow or error-prone. Cells fill in after 3 attempts.</div></div>`;
     h += `<h2>Trend</h2><div class="card">${sparkSVG(S.series)}</div>`;
     // history
     const hist = CT.sessionsStore.all().slice().reverse().slice(0, 30);
@@ -202,25 +241,26 @@
   // ------------------------------------------------------------------ SETTINGS
   function settingsHTML() {
     const st = A.settings; let h = `<h1>Settings</h1><div class="sub">${CT.store.ok() ? 'Saved on this device' : 'Storage is blocked here. Export your data to keep it.'}</div>`;
+    h += `<h2>Pathway</h2><div class="card"><div class="row"><div class="grow"><b>${PATHS[A.pathway || 'screen'].name}</b><div class="small">${PATHS[A.pathway || 'screen'].line}</div></div><button class="btn sm" data-act="change-path">Switch</button></div></div>`;
     h += `<h2>Instrument</h2><div class="card"><div class="field" style="margin-top:0"><label>Guitar</label>${seg('set', 'instrument', [['acoustic', 'Acoustic'], ['electric', 'Electric']], st.instrument)}</div><div class="small">Acoustic keeps every position at or below fret ${st.acousticLimit}. Electric goes up to fret ${st.electricLimit}. Positions that touch open strings are left out.</div>${range('electricLimit', 'Electric highest fret', 12, 22, 1)}</div>`;
-    h += `<h2>Listening</h2><div class="card"><div class="field" style="margin-top:0"><label>Input</label>${seg('set', 'input', [['mic', 'Microphone'], ['self', 'Self-grade']], st.input)}</div>
+    h += `<h2>Listening</h2><div class="card"><div class="field" style="margin-top:0"><label>How guitar answers are checked</label>${seg('set', 'input', [['mic', 'Mic listens'], ['self', 'I mark them']], st.input)}</div>${micReady() ? '' : `<div class="notice">${MIC_NOTE}</div>`}
       <button class="btn block" data-act="calibrate">Calibrate microphone</button><div class="small" style="margin-top:8px">${st.calibrated ? 'Calibrated. Use headphones for the backing track so the mic hears only your guitar.' : 'Run the calibration once, with the guitar plugged in or the phone near the guitar.'}</div>
       ${range('micOffsetMs', 'Timing offset', -150, 250, 5, RANGEFMT.micOffsetMs)}
       <div class="field"><label>Backing keys while the mic is on</label>${seg('set', 'keysWithMic', [['on', 'Full'], ['quiet', 'Quiet'], ['off', 'Muted']], st.keysWithMic)}</div>
       ${sw('strictOctave', 'Strict octave', 'Landings must fall within the position pitch range; sweeps must match octave')}</div>`;
     h += `<h2>Practice</h2><div class="card"><div class="field" style="margin-top:0"><label>Default chord quality</label>${seg('set', 'quality', [['major', 'Major'], ['minor', 'Minor'], ['mix', 'Mix']], st.quality)}</div>
-      <div class="field"><label>Packet length</label>${seg('set-packet', 'packetMin', [[5, '5 min'], [10, '10 min'], [15, '15 min']], st.packetMin)}</div>
+      <div class="field"><label>Prompts per session</label>${seg('set', 'promptCount', COUNTS.map(c => [c, String(c)]), st.promptCount)}</div>
       <div class="field"><label>Key order</label>${seg('set', 'keyOrder', [['random', 'Random'], ['fifths', 'Circle of 5ths'], ['chromatic', 'Chromatic']], st.keyOrder)}</div>
       ${sw('showRoots', 'Show roots as anchors', 'Roots appear on the diagram while you hunt for 3rds and 5ths')}
       <div class="field"><label>Landing hints</label>${seg('set', 'hintLevel', [[0, 'Off'], [1, 'Early steps'], [2, 'Always']], st.hintLevel)}</div>
       ${sw('stayInPosition', 'Stay in position on chord changes', 'Off: the diagram follows each chord')}
-      ${sw('countIn', 'Count-in bar before backing tracks')}${sw('metronomeCall', 'Click during call and response')}${sw('wakeLock', 'Keep the screen awake in sessions')}</div>`;
-    h += `<h2>Mastery</h2><div class="card">${range('accPct', 'Accuracy needed', 70, 100, 1, RANGEFMT.accPct)}${range('speedMs', 'Speed per target', 1000, 4000, 100, RANGEFMT.speedMs)}
+      ${sw('countIn', 'Count-in bar before backing tracks')}${sw('metronomeCall', 'Metronome click during guitar prompts')}${sw('wakeLock', 'Keep the screen awake in sessions')}</div>`;
+    h += `<h2>Mastery</h2><div class="card">${range('accPct', 'Accuracy needed', 70, 100, 1, RANGEFMT.accPct)}${range('speedMs', 'Response time per target', 1000, 4000, 100, RANGEFMT.speedMs)}
       <div class="field"><label>Clean sessions in a row</label>${seg('set', 'sessionsNeeded', [[1, '1'], [2, '2'], [3, '3']], st.sessionsNeeded)}</div>
       <div class="field"><label>Keys per session</label>${seg('set', 'minKeys', [[1, '1'], [2, '2'], [3, '3'], [4, '4']], st.minKeys)}</div>
-      <div class="small">Play steps allow an extra half second for the guitar. Landings must fall within 170 ms of the beat on average.</div></div>`;
-    h += `<h2>Landings</h2><div class="card"><div class="field" style="margin-top:0"><label>Timing target</label>${seg('set', 'timing', [['beat', 'On the beat'], ['anticip', 'Anticipate'], ['either', 'Either']], st.timing)}</div>
-      <div class="small">Anticipate means landing on the swung "and" of beat 4 before the chord and letting the note ring into beat 1.</div>
+      <div class="small">Screen levels pass with one set at the accuracy above. Guitar steps need that many passing sessions in a row, covering at least that many keys, with each note played within the response time (plus half a second for the guitar). Landings must average within 170 ms of the beat.</div></div>`;
+    h += `<h2>Landings</h2><div class="card"><div class="field" style="margin-top:0"><label>Where to land</label>${seg('set', 'timing', [['beat', 'On beat 1'], ['anticip', 'Just before'], ['either', 'Either']], st.timing)}</div>
+      <div class="small">Just before means playing the note on the swung "and" of beat 4, half a beat early, and letting it ring into the new chord.</div>
       <div class="field"><label>One-chord loop length</label>${seg('set', 'loopBars', [[2, '2 bars'], [4, '4 bars'], [8, '8 bars']], st.loopBars)}</div>
       <div class="field"><label>Four-chord bars per chord</label>${seg('set', 'barsEach', [[1, '1 bar'], [2, '2 bars']], st.barsEach)}</div></div>`;
     h += `<h2>Backing track</h2><div class="card"><div class="field" style="margin-top:0"><label>Style</label><div class="chips">${Object.values(CT.STYLES).map(s => chip('set', `data-k="style" data-v="${s.id}"`, s.name, st.style === s.id)).join('')}</div><div class="small" style="margin-top:6px">${CT.STYLES[st.style].desc}</div></div>
@@ -242,22 +282,22 @@
     const st = A.settings, prog = CT.progressStore.get();
     if (sh.type === 'step') {
       const s = CT.stepDef(sh.k), u = { name: unitName(sh.u) }, t = CT.stepStatus(prog, sh.u, sh.k, st), e = (prog[sh.u] && prog[sh.u][sh.k]) || { sessions: [] };
-      const min = sh.min || st.packetMin;
-      let h = `<div class="sheet"><h3>${esc(s.title)}</h3><div class="sub">${esc(u.name)} · ${esc(s.blurb)}</div><div class="hr"></div>`;
+      const cnt = sh.count || st.promptCount;
+      let h = `<div class="sheet"><h3>${esc(s.title)}</h3><div class="sub">${esc(u.name)}</div><div class="how" style="margin-top:8px">${esc(s.how)}</div><div class="hr"></div>`;
       if (s.track === 'screen') {
-        h += `<div class="small">To pass: finish a set with ${st.accPct}% tap accuracy or better. No timer. Passing unlocks the next level. Any level can be retaken.</div>`;
-        if (e.sessions.length) h += `<div style="margin-top:10px">${e.sessions.slice(-4).reverse().map(x => `<div class="row small" style="padding:3px 0"><span class="grow">${fmtDate(x.ts)}</span><span>${x.n} questions</span><span style="min-width:48px;text-align:right">${pct(x.acc)}</span></div>`).join('')}</div>`;
-        h += `<div class="field"><label>Questions</label>${seg('step-count', 'c', COUNTS.map(c => [c, String(c)]), sh.count)}</div>`;
+        h += `<div class="small">To pass: get ${st.accPct}% of your taps right over at least 10 prompts. Passing unlocks the next level. Any level can be retaken.</div>`;
+        if (e.sessions.length) h += `<div style="margin-top:10px">${e.sessions.slice(-4).reverse().map(x => `<div class="row small" style="padding:3px 0"><span class="grow">${fmtDate(x.ts)}</span><span>${x.n} prompts</span><span style="min-width:48px;text-align:right">${pct(x.acc)}</span></div>`).join('')}</div>`;
+        h += `<div class="field"><label>Prompts</label>${seg('step-count', 'c', COUNTS.map(c => [c, String(c)]), cnt)}</div>`;
         if (t.unlocked) h += `<button class="btn primary block" data-act="start-step" data-u="ALL" data-k="${sh.k}">${t.mastered ? 'Retake' : 'Start'}</button>`;
-        else h += `<div class="notice">Locked until the level before it is passed.</div><button class="btn block" data-act="open-in-free" data-u="ALL" data-k="${sh.k}">Try it in Free mode</button>`;
+        else h += `<div class="notice">Locked until the level before it is passed.</div><button class="btn block" data-act="open-in-free" data-u="ALL" data-k="${sh.k}">Try it in Free practice</button>`;
         h += `<div class="sep"></div><button class="btn block ghost" data-act="close-sheet">Close</button></div>`; return h;
       }
-      h += `<div class="small">To master: ${st.sessionsNeeded} sessions in a row with ${st.accPct}% accuracy, ${s.kind === 'land' ? 'landing within 170 ms of the beat' : 'under ' + (st.speedMs / 1000).toFixed(1) + ' s per target'}, covering at least ${st.minKeys} keys.</div>`;
-      if (e.sessions.length) h += `<div style="margin-top:10px">${e.sessions.slice(-4).reverse().map(x => `<div class="row small" style="padding:3px 0"><span class="grow">${fmtDate(x.ts)}</span><span>${pct(x.acc)}</span><span style="min-width:62px;text-align:right">${x.speed == null ? '' : (s.kind === 'land' ? Math.round(x.speed) + ' ms' : fmtMs(x.speed))}</span><span class="pill ${x.pass ? 'ok' : ''}">${x.pass ? 'clean' : 'not yet'}</span></div>`).join('')}</div>`;
-      if (s.kind === 'land') { const tier = CT.tierOf(CT.progressStore.tiers(), sh.u, s.rung); h += `<div class="small" style="margin-top:8px">Tempo level ${tier + 1} of 5: ${CT.tempoFor(st.style, s.rung, tier, st.tempoAdj)} bpm in ${CT.STYLES[st.style].name}. It rises after each clean session.</div>`; }
-      h += `<div class="field"><label>Length</label>${seg('step-min', 'm', [[5, '5 min'], [10, '10 min'], [15, '15 min']], min)}</div>`;
+      h += `<div class="small">To master: ${st.sessionsNeeded} session${st.sessionsNeeded > 1 ? 's' : ''} in a row at ${st.accPct}% or better, ${s.kind === 'land' ? 'landing within 170 ms of the beat on average' : 'playing each note within ' + ((st.speedMs + 500) / 1000).toFixed(1) + ' s'}, covering at least ${st.minKeys} keys.</div>`;
+      if (e.sessions.length) h += `<div style="margin-top:10px">${e.sessions.slice(-4).reverse().map(x => `<div class="row small" style="padding:3px 0"><span class="grow">${fmtDate(x.ts)}</span><span>${pct(x.acc)}</span><span style="min-width:56px;text-align:right">${x.speed == null ? '' : (s.kind === 'land' ? Math.round(x.speed) + ' ms' : fmtMs(x.speed))}</span><span class="pill ${x.pass ? 'ok' : ''}">${x.pass ? 'passed' : 'not yet'}</span></div>`).join('')}</div>`;
+      if (s.kind === 'land') { const tier = CT.tierOf(CT.progressStore.tiers(), sh.u, s.rung); h += `<div class="small" style="margin-top:8px">Tempo level ${tier + 1} of 5: ${CT.tempoFor(st.style, s.rung, tier, st.tempoAdj)} bpm in ${CT.STYLES[st.style].name}. It rises after each passing session.</div>`; }
+      h += `<div class="field"><label>${s.kind === 'land' ? 'Landings' : 'Prompts'}</label>${seg('step-count', 'c', COUNTS.map(c => [c, String(c)]), cnt)}</div>`;
       if (t.unlocked) h += `<button class="btn primary block" data-act="start-step" data-u="${sh.u}" data-k="${sh.k}">${t.mastered ? 'Retake' : 'Practice'} this step</button>`;
-      else h += `<div class="notice">Locked until the step before it is mastered.</div><button class="btn block" data-act="open-in-free" data-u="${sh.u}" data-k="${sh.k}">Practice it in Free mode</button>`;
+      else h += `<div class="notice">Locked until the step before it is mastered.</div><button class="btn block" data-act="open-in-free" data-u="${sh.u}" data-k="${sh.k}">Try it in Free practice</button>`;
       h += `<div class="sep"></div><button class="btn block ghost" data-act="close-sheet">Close</button></div>`; return h;
     }
     if (sh.type === 'cal') {
@@ -281,6 +321,7 @@
     if (A.session) { $('#sessroot').hidden = false; $('#app').classList.add('insess'); }
     else { $('#sessroot').hidden = true; $('#app').classList.remove('insess'); }
     if (A.result) { $('#view').innerHTML = resultHTML(); $('#tabs').hidden = true; return; }
+    if (!A.pathway && !A.session) { $('#view').innerHTML = titleHTML(); $('#view').scrollTop = 0; $('#tabs').hidden = true; return; }
     $('#tabs').hidden = !!A.session;
     const body = A.tab === 'practice' ? homeHTML() : A.tab === 'free' ? freeHTML() : A.tab === 'log' ? logHTML() : settingsHTML();
     const sc = $('#view').scrollTop; $('#view').innerHTML = body; $('#view').scrollTop = sc;
@@ -307,6 +348,17 @@
   }
   function timerText(v, s) { const seg = s.cfg.segments[s.segIdx]; if (!seg) return ''; if (seg.count) { const n = s.segState[s.segIdx].n; return Math.min(n + 1, seg.count) + ' / ' + seg.count; } return mmss(v.msLeft != null ? v.msLeft : seg.sec * 1000); }
   function budgetPct(v, s) { const seg = s.cfg.segments[s.segIdx]; if (!seg) return 0; const ss = s.segState[s.segIdx]; if (seg.count) return Math.min(100, ss.n / seg.count * 100); const used = ss.usedMs; return Math.min(100, used / (seg.sec * 1000) * 100); }
+  function helpText(v, s, spec) {
+    const mic = s.inputMode === 'mic';
+    if (v.kind === 'land') return mic ? 'Play the target so it sounds as the highlighted bar starts. The app listens for it.' : 'Play the target as the highlighted bar starts, then tap Landed it or Missed.';
+    if (v.kind === 'task') return 'Tap each one on the diagram. Show me reveals them and counts as a miss.';
+    if (v.kind === 'name') return 'Which chord tone is the note marked ?';
+    if (v.kind === 'build') return 'Tap every root, 3rd and 5th in the shape.';
+    if (v.kind === 'sweep') return mic ? 'Play them one at a time. Each dot below fills in when the mic hears it.' : 'Play them one at a time, then mark how it went.';
+    if (v.kind === 'degree' && v.phase === 'tap') return spec.mode === 'both' ? 'Tap each one on the diagram. Then play one on the guitar.' : 'Tap each one on the diagram.';
+    if (v.kind === 'degree') return mic ? 'Play it on your guitar inside the shape, as quickly as you can. The note name shows when the mic hears it.' : 'Play it inside the shape, then mark it honestly.';
+    return '';
+  }
   function degBtn(d, q) { return `<button class="btn a-${d}" data-act="answer" data-v="${d}">${CT.degLabel(d, q)}</button>`; }
   function boardHTML(v, s) {
     const st = A.settings, pl = v.pl; if (!pl) return '';
@@ -388,10 +440,10 @@
     if (spec.kind === 'name') ctl = `<div class="fb ${v.feedback ? (v.feedback.ok ? 'ok' : 'bad') : ''}">${v.feedback ? esc(v.feedback.text) : ''}</div><div class="ansrow">${['R', '3', '5'].map(d => degBtn(d, q)).join('')}</div>`;
     else if (spec.kind === 'sweep') {
       ctl = `<div class="seq">${(v.seq || []).map((n, i) => `<span class="${i < (v.seqIdx || 0) ? 'd' : ''}">${i < (v.seqIdx || 0) ? n : '·'}</span>`).join('')}</div>`;
-      ctl += v.selfGrade ? `<div class="ansrow"><button class="btn" style="color:var(--good)" data-act="got">Got it</button><button class="btn" style="color:var(--bad)" data-act="miss">Missed</button></div>` : micRow(v);
+      ctl += v.selfGrade ? `<div class="ansrow"><button class="btn" style="color:var(--good)" data-act="got">Got it</button><button class="btn" style="color:var(--bad)" data-act="miss">Missed</button></div>` : micRow(v) + showMe(v);
     } else if (land) ctl = '<div id="landpanel"></div>';
     else if (v.phase === 'play' || (spec.mode === 'play')) {
-      ctl = `<div class="fb ${v.feedback ? (v.feedback.ok ? 'ok' : 'bad') : ''}">${v.feedback ? esc(v.feedback.text) : ''}</div>` + (v.selfGrade ? `<div class="ansrow"><button class="btn" style="color:var(--good)" data-act="got">Got it</button><button class="btn" style="color:var(--bad)" data-act="miss">Missed</button></div>` : micRow(v));
+      ctl = `<div class="fb ${v.feedback ? (v.feedback.ok ? 'ok' : 'bad') : ''}">${v.feedback ? esc(v.feedback.text) : ''}</div>` + (v.selfGrade ? `<div class="ansrow"><button class="btn" style="color:var(--good)" data-act="got">Got it</button><button class="btn" style="color:var(--bad)" data-act="miss">Missed</button></div>` : v.phase === 'tap' ? `<div class="row" style="justify-content:center"><button class="btn sm ghost" data-act="reveal">Show me</button></div>` : micRow(v) + showMe(v));
     } else ctl = `<div class="fb ${v.feedback ? (v.feedback.ok ? 'ok' : 'bad') : ''}">${v.feedback ? esc(v.feedback.text) : ''}</div><div class="row" style="justify-content:center"><button class="btn sm ghost" data-act="reveal">Show me</button></div>`;
     const role = v.role === 'review' ? '<span class="pill warn">review</span> ' : v.role === 'jam' ? '<span class="pill">jam</span> ' : '';
     let ov = '';
@@ -399,10 +451,11 @@
     else if (v.countdown) ov = `<div class="ov"><div class="num">${v.countdown}</div><div class="sub">Ready</div></div>`;
     else if (v.transition) ov = `<div class="ov"><div class="sub">Next</div><div class="big-n" style="font-size:26px">${esc(v.transition)}</div></div>`;
     root.innerHTML = `<div class="sess"><div class="shead"><button class="iconbtn" data-act="s-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button><div class="st">${role}${esc(seg.title || spec.title || '')}</div><div id="timer">${timerText(v, s)}</div></div><div class="budget"><i id="budget" style="width:${budgetPct(v, s)}%"></i></div>
-      <div class="lcol"><div class="prompt">${v.notice && v.status !== 'paused' ? `<div class="notice">${esc(v.notice)}</div>` : ''}<div class="sub">${esc(v.sub || (v.pl ? v.pl.label + ' · ' + v.pl.shapeLabel : ''))}</div><div class="big">${esc(v.text || (land ? (v.kind === 'jam' ? 'Jam' : 'Land on the beat') : ''))}</div>${v.task && v.task.order.length > 1 ? `<div class="phases">${v.task.labels.map((l, i) => `<span class="ph${i < v.task.idx ? ' d' : i === v.task.idx ? ' on' : ''}">${i < v.task.idx ? '✓ ' : ''}${l}</span>`).join('')}</div>` : ''}</div>${land && !wide ? '' : `<div class="ctl-slot">${ctl}</div>`}</div>
+      <div class="lcol"><div class="prompt">${v.notice && v.status !== 'paused' ? `<div class="notice">${esc(v.notice)}</div>` : ''}<div class="sub">${esc(v.sub || (v.pl ? v.pl.label + ' · ' + v.pl.shapeLabel : ''))}</div><div class="big">${esc(v.text || (land ? (v.kind === 'jam' ? 'Jam' : 'Land on the beat') : ''))}</div>${v.status !== 'paused' && !v.countdown ? `<div class="help">${esc(helpText(v, s, spec))}</div>` : ''}${v.task && v.task.order.length > 1 ? `<div class="phases">${v.task.labels.map((l, i) => `<span class="ph${i < v.task.idx ? ' d' : i === v.task.idx ? ' on' : ''}">${i < v.task.idx ? '✓ ' : ''}${l}</span>`).join('')}</div>` : ''}</div>${land && !wide ? '' : `<div class="ctl-slot">${ctl}</div>`}</div>
       <div class="rcol"><div class="boardwrap" id="boardbox">${boardHTML(v, s)}</div>${land && !wide ? `<div class="controls">${ctl}</div>` : ''}</div>${ov}</div>`;
     if (land) { A.landSig = ''; A.boardSig = ''; updateLand(); }
   }
+  function showMe(v) { return v.resolved ? '' : `<div class="row" style="justify-content:center;margin-top:6px"><button class="btn sm ghost" data-act="reveal">Show me</button></div>`; }
   function micRow(v) {
     const d = v.detected; const age = d ? performance.now() - d.t : 9e9;
     return `<div class="det"><span>${A.session && A.session.inputMode === 'mic' ? 'Listening' : ''}</span><b>${d && age < 1800 ? CT.noteName(d.midi) : '·'}</b><span>${d && age < 1800 ? (d.cents > 0 ? '+' : '') + d.cents + '¢' : ''}</span><div class="lvl"><i id="lvl"></i></div></div>`;
@@ -427,23 +480,23 @@
   // ------------------------------------------------------------------ RESULT
   function resultHTML() {
     const R = A.result, st = A.settings, s = R.session;
-    let h = `<h1>${s.cfg.segments[0].unitId === 'ALL' ? 'Set done' : s.cfg.kind === 'guided' ? 'Packet done' : 'Session done'}</h1><div class="sub">${esc(s.cfg.title || '')} · ${Math.round(s.activeMs / 60000 * 10) / 10} min of practice</div><div class="sep"></div>`;
+    let h = `<h1>Session done</h1><div class="sub">${esc(s.cfg.title || '')}</div><div class="sep"></div>`;
     R.results.forEach(r => {
       if (r.jam) { h += `<div class="card"><b>${esc(r.title)}</b><div class="small">${Math.round(r.sec / 60 * 10) / 10} min of free play logged.</div></div>`; return; }
       const ev = r.ev;
-      const chipc = !ev.valid ? '<span class="pill warn">too short to score</span>' : ev.pass ? '<span class="pill ok">clean</span>' : '<span class="pill">not yet</span>';
+      const chipc = !ev.valid ? '<span class="pill warn">too short to score</span>' : ev.pass ? '<span class="pill ok">passed</span>' : '<span class="pill">not yet</span>';
       let line = '';
       if (ev.valid) {
         line = `<div class="grid4" style="margin-top:8px"><div class="stat"><div class="l">${r.spec.kind === 'land' ? 'On target' : 'Accuracy'}</div><div class="big-n">${pct(ev.acc)}</div></div><div class="stat"><div class="l">${ev.speedKind === 'off' ? 'Timing' : 'Response'}</div><div class="big-n">${ev.speed == null ? '–' : ev.speedKind === 'off' ? Math.round(ev.speed) + ' ms' : fmtMs(ev.speed)}</div></div></div>`;
-        if (!ev.pass) line += `<div class="small" style="margin-top:8px">${ev.note === 'accuracy' ? 'Accuracy needs to reach ' + st.accPct + '%.' : ev.note === 'speed' ? 'Aim for under ' + (st.speedMs / 1000).toFixed(1) + ' s per target.' : ev.note === 'timing' ? 'Landings need to sit within 170 ms of the beat.' : ev.note === 'keys' ? 'Cover at least ' + st.minKeys + ' keys in one session (this one covered ' + ev.keys + ').' : ''}</div>`;
-      } else line = `<div class="small" style="margin-top:6px">${ev.n} attempts logged. A set needs at least 10 questions to count.</div>`;
+        if (!ev.pass) line += `<div class="small" style="margin-top:8px">${ev.note === 'accuracy' ? 'Accuracy needs to reach ' + st.accPct + '%.' : ev.note === 'speed' ? 'Aim for under ' + ((st.speedMs + 500) / 1000).toFixed(1) + ' s per note.' : ev.note === 'timing' ? 'Landings need to sit within 170 ms of the beat.' : ev.note === 'keys' ? 'Cover at least ' + st.minKeys + ' keys in one session (this one covered ' + ev.keys + ').' : ''}</div>`;
+      } else line = `<div class="small" style="margin-top:6px">${ev.n} answered. A session needs at least ${r.spec.kind === 'land' ? 6 : r.spec.kind === 'task' ? 10 : 8} to be scored.</div>`;
       if (r.mastered) line += `<div class="notice" style="margin-top:8px;background:#0f3b30;color:var(--acc)">Step mastered</div>`;
-      else if (r.recentPass != null && ev.valid) line += `<div class="small" style="margin-top:8px">${r.spec.kind === 'task' ? 'Pass the set to unlock the next level.' : 'Clean sessions in a row: ' + r.recentPass + ' of ' + (r.need || st.sessionsNeeded)}</div>`;
+      else if (r.recentPass != null && ev.valid) line += `<div class="small" style="margin-top:8px">${r.spec.kind === 'task' ? 'Pass the set to unlock the next level.' : 'Passing sessions in a row: ' + r.recentPass + ' of ' + (r.need || st.sessionsNeeded)}</div>`;
       if (r.tierUp != null) line += `<div class="small" style="margin-top:4px;color:var(--acc)">Tempo level up: next time at ${CT.tempoFor(st.style, r.spec.rung || CT.stepDef(r.stepKey).rung, r.tierUp, st.tempoAdj)} bpm.</div>`;
       h += `<div class="card"><div class="row"><div class="grow"><b>${esc(r.title)}</b><div class="small">${unitName(r.unitId)}${r.role === 'review' ? ' · review' : ''}</div></div>${chipc}</div>${line}</div>`;
     });
     h += `<button class="btn primary block" data-act="res-done">Done</button><div class="sep"></div><div class="row"><button class="btn grow" data-act="res-redo">Redo same setup</button><button class="btn grow" data-act="res-replay">Same prompts</button></div>`;
-    if (s.cfg.kind === 'guided' && (s.cfg.segments[0].unitId === 'ALL' ? CT.screenFrontier(CT.progressStore.get()) : CT.frontier(CT.progressStore.get(), st))) h += `<div class="sep"></div><button class="btn block" data-act="res-next">${s.cfg.segments[0].unitId === 'ALL' ? 'Next set' : 'Next packet'}</button>`;
+    if (s.cfg.kind === 'guided' && (s.cfg.segments[0].unitId === 'ALL' ? CT.screenFrontier(CT.progressStore.get()) : CT.frontier(CT.progressStore.get(), st))) h += `<div class="sep"></div><button class="btn block" data-act="res-next">Next session</button>`;
     return h;
   }
 
@@ -509,8 +562,8 @@
     const prog = CT.progressStore.get(); const plan = CT.planScreen(prog, A.settings, count, key);
     const cfg = packetCfg(plan); cfg.input = 'self'; startSession(cfg);
   }
-  function startPacket(minutes, unitOverride) {
-    const prog = CT.progressStore.get(), plan = CT.planPacket(prog, A.settings, minutes, unitOverride);
+  function startGuitar(count, unitOverride) {
+    const prog = CT.progressStore.get(), plan = CT.planGuitar(prog, A.settings, count, unitOverride);
     if (!plan) return;
     const cfg = packetCfg(plan); startSession(cfg);
   }
@@ -534,29 +587,28 @@
     switch (act) {
       case 'tab': A.tab = d.v; render(); break;
       case 'set': { const v = parseV(d.v); setS(d.k, v); if (d.k === 'quality' || d.k === 'input' || d.k === 'style') { render(); } else render(); break; }
-      case 'set-packet': setS('packetMin', +d.v); render(); break;
+      case 'pick-path': A.pathway = d.v; setS('pathway', d.v); A.tab = 'practice'; A.free.drill = null; render(); $('#view').scrollTop = 0; break;
+      case 'change-path': A.pathway = null; A.sheet = null; renderSheet(); render(); break;
       case 'toggle': setS(d.k, !getS(d.k)); if (A.sheet) renderSheet(); render(); break;
       case 'unit': A.unitSel = d.u; render(); break;
-      case 'open-step': showSheet({ type: 'step', u: d.u, k: d.k, min: A.settings.packetMin, count: A.settings.screenCount }); break;
-      case 'step-min': A.sheet.min = +d.v; renderSheet(); break;
+      case 'open-step': showSheet({ type: 'step', u: d.u, k: d.k, count: A.settings.promptCount }); break;
       case 'close-sheet': A.sheet = null; renderSheet(); break;
-      case 'start-packet': startPacket(A.settings.packetMin); break;
-      case 'start-screen': startScreen(A.settings.screenCount); break;
-      case 'set-screen': setS('screenCount', +d.v); render(); break;
-      case 'path-tab': A.pathTab = d.v; render(); break;
+      case 'start-guitar': startGuitar(A.settings.promptCount); break;
+      case 'start-screen': startScreen(A.settings.promptCount); break;
       case 'step-count': A.sheet.count = +d.v; renderSheet(); break;
       case 'free-task': A.free.task = d.v; render(); break;
       case 'start-step': {
-        if (d.u === 'ALL') { const n = A.sheet && A.sheet.count || A.settings.screenCount; A.sheet = null; renderSheet(); startScreen(n, d.k); break; }
-        const s = CT.stepDef(d.k), min = A.sheet ? A.sheet.min : A.settings.packetMin; A.sheet = null; renderSheet();
-        const prog = CT.progressStore.get(); const rev = null;
-        const cfg = { kind: 'guided', title: CT.unitById(d.u).name + ' · ' + s.title, quality: A.settings.quality, style: A.settings.style, input: A.settings.input, gated: true, segments: [{ unitId: d.u, stepKey: d.k, sec: min * 60, role: 'main', title: s.title }] };
+        const n = A.sheet && A.sheet.count || A.settings.promptCount;
+        if (d.u === 'ALL') { A.sheet = null; renderSheet(); startScreen(n, d.k); break; }
+        const s = CT.stepDef(d.k); A.sheet = null; renderSheet();
+        const cfg = { kind: 'guided', title: CT.unitById(d.u).name + ' · ' + s.title, quality: A.settings.quality, style: A.settings.style, input: A.settings.input, gated: true, segments: [{ unitId: d.u, stepKey: d.k, sec: 36000, count: n, role: 'main', title: s.title }] };
         startSession(cfg); break;
       }
-      case 'open-in-free': { A.sheet = null; renderSheet(); const s = CT.stepDef(d.k); A.free.unit = d.u; A.free.drill = s.kind === 'task' ? 'find' : s.kind === 'land' ? 'land' : s.kind === 'degree' ? (s.mode === 'screen' ? 'find' : s.mode === 'play' ? 'call' : 'both') : s.kind === 'name' ? 'name' : s.kind === 'build' ? 'build' : 'sweep'; if (s.degs) A.free.degs = s.degs.slice(); if (s.kind === 'task') { A.free.task = s.key; A.free.minutes = -A.settings.screenCount; } if (s.kind === 'land') { A.free.rung = s.rung; A.free.plan = s.plan; A.free.deg = s.deg || '3'; } A.tab = 'free'; render(); break; }
-      case 'resume-active': { const sv = CT.activeStore.get(); if (sv) startSession(null, sv); break; }
+      case 'open-in-free': { A.sheet = null; renderSheet(); const s = CT.stepDef(d.k); A.free.unit = d.u; A.free.drill = s.kind === 'task' ? 'find' : s.kind === 'land' ? 'land' : s.kind === 'degree' ? (s.mode === 'screen' ? 'find' : s.mode === 'play' ? 'call' : 'both') : s.kind === 'name' ? 'name' : s.kind === 'build' ? 'build' : 'sweep'; if (s.degs) A.free.degs = s.degs.slice(); if (s.kind === 'task') { A.free.task = s.key; } if (s.kind === 'land') { A.free.rung = s.rung; A.free.plan = s.plan; A.free.deg = s.deg || '3'; } A.tab = 'free'; render(); break; }
+      case 'resume-active': { const sv = CT.activeStore.get(); if (sv) { if (!A.pathway) { const sp = sv.cfg.segments[0].spec || CT.stepDef(sv.cfg.segments[0].stepKey) || {}; A.pathway = sp.mode === 'screen' ? 'screen' : 'guitar'; } startSession(null, sv); } break; }
       case 'drop-active': CT.activeStore.set(null); render(); break;
       case 'free-set': A.free[d.k] = parseV(d.v); render(); break;
+      case 'free-count': A.free.count = +d.v; render(); break;
       case 'free-deg': { const i = A.free.degs.indexOf(d.v); if (i >= 0) { if (A.free.degs.length > 1) A.free.degs.splice(i, 1); } else A.free.degs.push(d.v); render(); break; }
       case 'free-start': startSession(freeCfg()); break;
       case 'log-days': A.logDays = d.v === 'all' ? 'all' : +d.v; render(); break;
@@ -570,9 +622,9 @@
       case 'cal-bleed': calBleed(); break;
       case 'cal-timing': calTiming(); break;
       case 'demo-band': demoBand(); break;
-      case 'export-json': { const t = CT.exportAll(); if (!download('chord-tones-export.json', t, 'application/json')) showSheet({ type: 'text', title: 'Export', sub: 'Copy this and keep it somewhere safe.', text: t, readonly: true, filename: 'chord-tones-export.json' }); else showSheet({ type: 'text', title: 'Export', sub: 'Saved as a file. The text is here too, if you want to copy it.', text: t, readonly: true, filename: 'chord-tones-export.json' }); break; }
-      case 'export-csv': { const t = CT.exportCSV(); showSheet({ type: 'text', title: 'CSV export', sub: 'One row per attempt.', text: t, readonly: true, filename: 'chord-tones-log.csv' }); break; }
-      case 'import': showSheet({ type: 'text', title: 'Import', sub: 'Paste a Chord Tones JSON export. It replaces what is here.', text: '', import: true }); break;
+      case 'export-json': { const t = CT.exportAll(); if (!download('target-notes-export.json', t, 'application/json')) showSheet({ type: 'text', title: 'Export', sub: 'Copy this and keep it somewhere safe.', text: t, readonly: true, filename: 'target-notes-export.json' }); else showSheet({ type: 'text', title: 'Export', sub: 'Saved as a file. The text is here too, if you want to copy it.', text: t, readonly: true, filename: 'target-notes-export.json' }); break; }
+      case 'export-csv': { const t = CT.exportCSV(); showSheet({ type: 'text', title: 'CSV export', sub: 'One row per attempt.', text: t, readonly: true, filename: 'target-notes-log.csv' }); break; }
+      case 'import': showSheet({ type: 'text', title: 'Import', sub: 'Paste a Target Notes JSON export. It replaces what is here.', text: '', import: true }); break;
       case 'do-import': { try { CT.importAll($('#txt').value); A.settings = CT.settings(); A.sheet = null; renderSheet(); render(); } catch (err) { alert('Could not import: ' + err.message); } break; }
       case 'copy-txt': { const t = $('#txt'); t.select(); try { document.execCommand('copy'); } catch (er) { } if (navigator.clipboard) navigator.clipboard.writeText(t.value).catch(() => { }); break; }
       case 'save-txt': download(d.name, $('#txt').value); break;
@@ -592,14 +644,14 @@
       case 'res-done': A.result = null; render(); break;
       case 'res-redo': { const id = A.result.session.id; A.result = null; redoFrom(id, false); break; }
       case 'res-replay': { const id = A.result.session.id; A.result = null; redoFrom(id, true); break; }
-      case 'res-next': { const sc = A.result.session.cfg.segments[0]; A.result = null; if (sc.unitId === 'ALL') startScreen(sc.count || A.settings.screenCount); else startPacket(A.settings.packetMin); break; }
+      case 'res-next': { const sc = A.result.session.cfg.segments[0]; A.result = null; if (sc.unitId === 'ALL') startScreen(sc.count || A.settings.promptCount); else startGuitar(sc.count || A.settings.promptCount); break; }
     }
   }
   function endSession() { A.session = null; wakeLock(false); A.tab = 'practice'; render(); }
   function startOpenMode() {
     const unit = A.free.unit; const u = CT.unitById(unit);
     if (u.shapes.length !== 1) { alert('Open-position practice uses single shapes. Pick C, A, G, E or D in Free practice first.'); return; }
-    const cfg = { kind: 'free', title: 'Open position · ' + u.name, quality: A.settings.quality === 'mix' ? 'major' : A.settings.quality, style: A.settings.style, input: A.settings.input, gated: false, open: true, segments: [{ unitId: unit, stepKey: null, spec: { kind: 'degree', mode: 'screen', degs: ['R', '3', '5'] }, sec: 300, role: 'main', title: 'Open shape · ' + u.name }] };
+    const cfg = { kind: 'free', title: 'Open position · ' + u.name, quality: A.settings.quality === 'mix' ? 'major' : A.settings.quality, style: A.settings.style, input: A.settings.input, gated: false, open: true, segments: [{ unitId: unit, stepKey: null, spec: { kind: 'degree', mode: 'screen', degs: ['R', '3', '5'] }, sec: 36000, count: A.settings.promptCount, role: 'main', title: 'Open shape · ' + u.name }] };
     startSession(cfg);
   }
   function onInput(e) {
@@ -622,7 +674,7 @@
     render();
     try { if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { }
   }
-  A.render = render; A.endSession = endSession; A.startSession = startSession; A.freeCfg = freeCfg; A.packetCfg = packetCfg; A.ensureAudio = ensureAudio; A.startScreen = startScreen;
+  A.render = render; A.endSession = endSession; A.startSession = startSession; A.freeCfg = freeCfg; A.packetCfg = packetCfg; A.ensureAudio = ensureAudio; A.startScreen = startScreen; A.startGuitar = startGuitar;
   CT.app = A;
   if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init(); }
 })();

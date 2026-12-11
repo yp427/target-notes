@@ -23,7 +23,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     input: 'mic',            // mic | self
     quality: 'major',        // major | minor | mix
     style: 'jazz',
-    packetMin: 10, screenCount: 20,
+    promptCount: 20, pathway: null,
     unitId: 'C',
     speedMs: 2000, accPct: 90, sessionsNeeded: 2, minKeys: 3,
     timing: 'beat',          // beat | anticip | either
@@ -38,10 +38,12 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     keysWithMic: 'quiet',    // quiet | on | off
     micOffsetMs: 0, gate: 0.02, calibrated: false,
     unlockAll: false, wakeLock: true, openMode: false, countIn: true,
-    metronomeCall: true
+    metronomeCall: false
   };
   function settings() {
     const s = get('settings', {});
+    // v2: sessions are counted in prompts, not minutes (note timing rules unchanged), and every session defaults to 20
+    if (!s.v2) { delete s.packetMin; delete s.screenCount; s.promptCount = 20; s.metronomeCall = false; s.v2 = true; set('settings', s); }
     const out = JSON.parse(JSON.stringify(DEFAULTS));
     for (const k in s) {
       if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k]) && out[k] && typeof out[k] === 'object') Object.assign(out[k], s[k]);
@@ -96,13 +98,13 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   function exportAll() {
     logFlush();
     return JSON.stringify({
-      app: 'chord-tones', version: 1, exported: new Date().toISOString(),
+      app: 'target-notes', version: 1, exported: new Date().toISOString(),
       settings: get('settings', {}), log: logAll(), sessions: sessions(), progress: progress(), tiers: tiers()
     });
   }
   function importAll(text) {
     const o = JSON.parse(text);
-    if (!o || o.app !== 'chord-tones') throw new Error('Not a Chord Tones export');
+    if (!o || (o.app !== 'target-notes' && o.app !== 'chord-tones')) throw new Error('Not a Target Notes export');
     set('settings', o.settings || {}); logReplace(o.log || []); set('sessions', o.sessions || []);
     set('progress', o.progress || {}); set('tiers', o.tiers || {});
   }

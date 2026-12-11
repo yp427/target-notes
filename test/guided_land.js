@@ -1,4 +1,4 @@
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('/opt/node-tools/node_modules/playwright');
 (async () => {
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--autoplay-policy=no-user-gesture-required','--no-sandbox'] });
   const cx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await cx.grantPermissions(['microphone']); const page = await cx.newPage(); const errs = [];
@@ -16,8 +16,8 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
         CT.progressStore.save(prog);
       }
       A.settings.input = 'mic'; A.result = null;
-      const plan = CT.planPacket(CT.progressStore.get(), A.settings, 5);
-      const cfg = A.packetCfg(plan); cfg.tempo = 150; cfg.segments.forEach(s => s.sec = 75);
+      const plan = CT.planGuitar(CT.progressStore.get(), A.settings, 20);
+      const cfg = A.packetCfg(plan); cfg.tempo = 150; cfg.segments.forEach(s => s.count = 8);
       const before = JSON.stringify(CT.progressStore.tiers());
       A.startSession(cfg);
       const bot = setInterval(() => { const s = A.session; if (!s || !s.land || !s.land.running) return;
