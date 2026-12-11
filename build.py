@@ -10,4 +10,8 @@ open('dist/bundle.js','w').write(js)
 import shutil
 shutil.copy('sw.js','dist/sw.js')
 os.makedirs('docs',exist_ok=True); shutil.copy('dist/index.html','docs/index.html'); shutil.copy('sw.js','docs/sw.js')
+# Icons and manifest sit beside index.html in both outputs.
+ASSETS=['manifest.webmanifest']+[f for f in sorted(glob.glob('icons/*')) if f.endswith(('.png','.svg'))]
+for d in ('dist','docs'):
+    for f in ASSETS: shutil.copy(f, os.path.join(d, os.path.basename(f)))
 print('built',len(t)//1024,'KB')
