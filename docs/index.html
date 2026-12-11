@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-:root{--bg:#0a0c0f;--panel:#12161b;--panel2:#181d24;--line:#232a33;--text:#e9eef4;--dim:#8794a4;--dim2:#5d6877;--acc:#3ddbb0;--accd:#0f3b30;--R:#f6b73c;--T:#4cc2ff;--F:#b58cff;--bad:#ff6b7a;--good:#3ddbb0;--r:16px;
+:root{--bg:#0a0c0f;--panel:#12161b;--panel2:#181d24;--line:#232a33;--text:#e9eef4;--dim:#8794a4;--dim2:#5d6877;--acc:#3ddbb0;--accd:#0f3b30;--R:#f6b73c;--T:#4cc2ff;--F:#b58cff;--S:#ff8fc8;--bad:#ff6b7a;--good:#3ddbb0;--r:16px;
 --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,Segoe UI,Roboto,sans-serif;-webkit-text-size-adjust:100%;overscroll-behavior:none}
@@ -58,7 +58,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--dim)
 .up{color:var(--good)}.down{color:var(--bad)}
 .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.02em;background:var(--panel2);color:var(--dim)}
 .pill.ok{background:#0f3b30;color:var(--acc)}.pill.warn{background:#3a2f12;color:var(--R)}.pill.bad{background:#401a20;color:var(--bad)}
-.dg-R{color:var(--R)}.dg-3{color:var(--T)}.dg-5{color:var(--F)}
+.dg-R{color:var(--R)}.dg-3{color:var(--T)}.dg-5{color:var(--F)}.dg-7{color:var(--S)}
 .unitrow{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
 .unitrow::-webkit-scrollbar{display:none}
 .unit{flex:0 0 auto;min-width:78px;padding:10px 12px;border-radius:14px;background:var(--panel);border:1px solid var(--line);text-align:left}
@@ -180,7 +180,7 @@ select{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
 /* ---- low-text UI kit ---- */
 .ic{flex:0 0 auto;display:block}
 .gl{--s:28px;width:var(--s);height:var(--s);border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:calc(var(--s)*.46);color:#0a0c0f;flex:0 0 auto;line-height:1;letter-spacing:-.02em}
-.gl-R{background:var(--R)}.gl-3{background:var(--T)}.gl-5{background:var(--F)}.gl-q{background:#e9eef4}
+.gl-R{background:var(--R)}.gl-3{background:var(--T)}.gl-5{background:var(--F)}.gl-7{background:var(--S)}.gl-q{background:#e9eef4}
 .gl.done{opacity:.4}.gl.next{opacity:.5}
 .gl.cur{box-shadow:0 0 0 4px var(--bg),0 0 0 6px currentColor}.gl-R.cur{color:#0a0c0f;box-shadow:0 0 0 4px var(--bg),0 0 0 6px var(--R)}.gl-3.cur{box-shadow:0 0 0 4px var(--bg),0 0 0 6px var(--T)}.gl-5.cur{box-shadow:0 0 0 4px var(--bg),0 0 0 6px var(--F)}
 .glseq{display:inline-flex;align-items:center;gap:4px}.glseq.tight{gap:2px}
@@ -264,7 +264,7 @@ h2 .ic{display:inline-block;vertical-align:-2px;margin-right:2px}
 .cchip{display:flex;align-items:baseline;gap:6px;padding:6px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line);color:var(--dim);font-weight:600;font-size:14px}.cchip b{font-size:24px;color:var(--text);font-weight:800}
 .goal{display:flex;justify-content:center;align-items:center;min-height:56px}
 .found{display:flex;justify-content:center;gap:5px;margin-top:10px;min-height:8px}.found i{width:8px;height:8px;border-radius:50%;background:var(--line);display:block}
-.found i.gl-R{background:var(--R)}.found i.gl-3{background:var(--T)}.found i.gl-5{background:var(--F)}
+.found i.gl-R{background:var(--R)}.found i.gl-3{background:var(--T)}.found i.gl-5{background:var(--F)}.found i.gl-7{background:var(--S)}
 .microw{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px 10px;margin-top:6px}
 .microw .micic{color:var(--acc)}.microw.off .micic{color:var(--bad)}
 .lvbars{flex:1;display:flex;align-items:center;gap:3px;height:30px;overflow:hidden}.lvbars i{flex:1;max-width:5px;height:3px;border-radius:2px;background:#2c5c51;display:block}.lvbars i.hi{background:var(--acc)}
@@ -304,6 +304,12 @@ h2 .ic{display:inline-block;vertical-align:-2px;margin-right:2px}
 #app:has(#tabs[hidden]) #brand{display:none}
 #app:not(:has(#tabs[hidden])) #view{padding-top:10px}
 .title h1.tlogo{margin:6px 0 10px;line-height:0;color:#fff}.title h1.tlogo svg{height:44px;width:auto;max-width:100%}
+
+/* CAGED shape diagram under the chord and shape chips */
+.cagedwrap{display:flex;justify-content:center;margin:-4px 0 10px}.cagedwrap.hold{visibility:hidden}
+.cagedwrap svg.caged{display:block;max-width:100%;height:auto}
+.seq .sdir{display:flex;align-items:center;padding:5px 7px;color:var(--text);background:none;border-color:transparent}
+.chip.extra{border-style:dashed}
 
 [hidden]{display:none!important}
 #sessroot{position:absolute;inset:0;z-index:5}
@@ -346,9 +352,11 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   function noteName(midiOrPc) { return SHARP[mod(Math.round(midiOrPc), 12)]; }
   function noteNameFlat(midiOrPc) { return FLAT_MAJ[mod(Math.round(midiOrPc), 12)]; }
   function thirdInt(q) { return q === 'minor' ? 3 : 4; }
-  function degLabel(deg, q) { return deg === '3' ? (q === 'minor' ? '♭3' : '3') : deg; }
-  function degWord(deg, q) { return deg === 'R' ? 'root' : deg === '3' ? (q === 'minor' ? 'flat 3rd' : '3rd') : '5th'; }
-  function degWordPlural(deg, q) { return deg === 'R' ? 'roots' : deg === '3' ? (q === 'minor' ? 'flat 3rds' : '3rds') : '5ths'; }
+  // The 7th is an opt-in extra (Open mode only): major 7th on major chords, flat 7th on minor chords
+  function seventhInt(q) { return q === 'minor' ? 10 : 11; }
+  function degLabel(deg, q) { return deg === '3' ? (q === 'minor' ? '♭3' : '3') : deg === '7' ? (q === 'minor' ? '♭7' : '7') : deg; }
+  function degWord(deg, q) { return deg === 'R' ? 'root' : deg === '3' ? (q === 'minor' ? 'flat 3rd' : '3rd') : deg === '7' ? (q === 'minor' ? 'flat 7th' : '7th') : '5th'; }
+  function degWordPlural(deg, q) { return deg === 'R' ? 'roots' : deg === '3' ? (q === 'minor' ? 'flat 3rds' : '3rds') : deg === '7' ? (q === 'minor' ? 'flat 7ths' : '7ths') : '5ths'; }
   function keyLabel(pc, q) { return pcName(pc, q) + (q === 'minor' ? ' minor' : ' major'); }
   function degOf(pc, root, q) {
     const d = mod(pc - root, 12);
@@ -463,7 +471,18 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     }
     return out;
   }
-  function tonesByDeg(p, deg) { return p.tones.filter(t => t.deg === deg); }
+  function tonesByDeg(p, deg) {
+    if (deg !== '7') return p.tones.filter(t => t.deg === deg);
+    // 7ths are not part of a placement's tones; find them inside each shape window
+    const pc = mod(p.key + seventhInt(p.q), 12), seen = new Set(), out = [];
+    (p.parts || [{ lo: p.lo, hi: p.hi }]).forEach(w => {
+      for (let s = 0; s < 6; s++) for (let f = Math.max(p.lo, w.lo); f <= Math.min(p.hi, w.hi); f++) {
+        const midi = OPEN[s] + f;
+        if (mod(midi, 12) === pc && !seen.has(s + ':' + f)) { seen.add(s + ':' + f); out.push({ s, f, deg: '7', midi }); }
+      }
+    });
+    return out;
+  }
   function sortedUniqueMidi(tones) {
     return Array.from(new Set(tones.map(t => t.midi))).sort((x, y) => x - y);
   }
@@ -483,7 +502,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   }
 
   Object.assign(CT, {
-    OPEN, SHAPES, UNITS, unitById, pcName, noteName, noteNameFlat, thirdInt, degLabel, degWord, degWordPlural,
+    OPEN, SHAPES, UNITS, unitById, pcName, noteName, noteNameFlat, thirdInt, seventhInt, degLabel, degWord, degWordPlural,
     keyLabel, degOf, tonesIn, placement, pool, tonesByDeg, sortedUniqueMidi, limitFor, mod, chordTonesInWindow, movePlacement
   });
   if (typeof module !== 'undefined') module.exports = CT;
@@ -529,7 +548,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     keysWithMic: 'quiet',    // quiet | on | off
     micOffsetMs: 0, gate: 0.006, calibrated: false, micSens: 'normal', playRms: 0,
     unlockAll: false, wakeLock: true, openMode: false, countIn: true,
-    metronomeCall: false
+    metronomeCall: false,
+    shapeDiagram: 'always'   // always | after | off: the CAGED shape diagram on prompts
   };
   function settings() {
     const s = get('settings', {});
@@ -1370,6 +1390,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
 
   function degPC(root, deg, chordOrQ) {
     if (deg === 'R') return mod(root, 12);
+    if (deg === '7') return mod(root + (chordOrQ && typeof chordOrQ === 'object' ? (chordOrQ.third === 3 ? 10 : 11) : CT.seventhInt(chordOrQ)), 12);
     if (deg === '5') return mod(root + (chordOrQ && chordOrQ.fifth ? chordOrQ.fifth : 7), 12);
     const third = chordOrQ && typeof chordOrQ === 'object' ? chordOrQ.third : CT.thirdInt(chordOrQ);
     return mod(root + third, 12);
@@ -1410,6 +1431,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
 
   class Session {
     constructor(cfg, env) {
+      // "Find, then play" was removed: a saved session of it carries on as a plain play prompt
+      cfg.segments.forEach(sg => { if (sg.spec && sg.spec.mode === 'both') sg.spec.mode = 'play'; });
       this.cfg = cfg; this.env = env; this.id = cfg.id || uid(); cfg.id = this.id;
       this.settings = env.getSettings();
       this.segIdx = -1; this.seg = null; this.prompt = null; this.status = 'ready';
@@ -1422,7 +1445,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     // ---------------------------------------------------------------- lifecycle
     after(ms, fn) { const id = setTimeout(() => { this.timers.delete(id); fn(); }, ms); this.timers.add(id); return id; }
     clearTimers() { this.timers.forEach(t => clearTimeout(t)); this.timers.clear(); }
-    needsPlay() { return this.cfg.segments.some(s => { const sp = this.specOf(s); return sp.mode === 'play' || sp.mode === 'both' || sp.kind === 'sweep' || sp.kind === 'land' || sp.kind === 'jam'; }); }
+    needsPlay() { return this.cfg.segments.some(s => { const sp = this.specOf(s); return sp.mode === 'play' || sp.kind === 'sweep' || sp.kind === 'land' || sp.kind === 'jam'; }); }
     specOf(seg) { return seg.spec || CT.stepDef(seg.stepKey) || { kind: 'jam', mode: 'play', rung: 1 }; }
     async start(resumeAt) {
       const env = this.env, st = this.settings;
@@ -1518,7 +1541,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       if (!this.seg) return this.finish();
       const spec = this.specOf(this.seg);
       this.view = Object.assign({}, this.view, { segIdx: this.segIdx, segCount: this.cfg.segments.length, segTitle: this.seg.title || spec.title, role: this.seg.role, kind: spec.kind, mode: spec.mode, budgetMs: this.seg.sec * 1000, notice: this.view.notice });
-      if (spec.mode === 'play' || spec.mode === 'both' || spec.kind === 'sweep') {
+      if (spec.mode === 'play' || spec.kind === 'sweep') {
         if (this.settings.metronomeCall && spec.kind !== 'land' && spec.kind !== 'jam' && this.env.ctx) {
           const bpm = clamp(60 + (this.settings.tempoAdj || 0), 40, 100);
           this.metro = this.metro || new Metro(this.env.ctx); this.metro.start(bpm);
@@ -1589,8 +1612,9 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       } else if (spec.kind === 'build') {
         p.targets = pl.tones.slice(); p.deg = 'M'; p.desc = { u: pl.unit, k: pl.key, q: pl.q, g: 'M' };
       } else if (spec.kind === 'sweep') {
-        p.targets = CT.tonesByDeg(pl, deg); p.phase = 'sweep'; p.dirs = ['up', 'down'];
-        p.expected = CT.sortedUniqueMidi(p.targets); p.dirIdx = 0; p.seqIdx = 0; p.sweepErr = 0; p.sweepT = nowMs(); p.noteMs = [];
+        p.targets = CT.tonesByDeg(pl, deg); p.phase = 'sweep';
+        p.expected = CT.sortedUniqueMidi(p.targets); p.dirs = p.expected.length > 1 ? ['up', 'down'] : ['up'];
+        p.dirIdx = 0; p.seqIdx = 0; p.sweepErr = 0; p.sweepT = nowMs(); p.noteMs = []; this.startSweepTimer();
         p.desc = { u: pl.unit, k: pl.key, q: pl.q, g: deg };
       } else {
         p.targets = CT.tonesByDeg(pl, deg); p.desc = { u: pl.unit, k: pl.key, q: pl.q, g: deg };
@@ -1616,12 +1640,11 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       } else if (spec.kind === 'degree') {
         if (spec.mode === 'screen') v.text = 'Find the ' + wp;
         else if (spec.mode === 'play') { v.text = 'Play a ' + w; v.listening = this.inputMode === 'mic'; v.selfGrade = this.inputMode === 'self'; }
-        else v.text = p.phase === 'tap' ? 'Find every ' + w : 'Now play one';
       } else if (spec.kind === 'name') v.text = 'What is this note?';
       else if (spec.kind === 'build') v.text = 'Tap every chord tone';
       else if (spec.kind === 'sweep') {
         v.text = 'Play the ' + wp + (p.dirs[p.dirIdx] === 'up' ? ', low to high' : ', high to low'); v.listening = this.inputMode === 'mic'; v.selfGrade = this.inputMode === 'self';
-        v.seq = p.expected.map(m => CT.noteNameFlat(m)); v.seqIdx = p.seqIdx; v.dir = p.dirs[p.dirIdx];
+        v.seq = this.sweepSeq(p).map(m => CT.noteNameFlat(m)); v.seqIdx = p.seqIdx; v.dir = p.dirs[p.dirIdx];
       }
       v.noteCount = p.targets.length;
       this.emit();
@@ -1677,12 +1700,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     completeFind() {
       const p = this.prompt, spec = this.specOf(this.seg), ms = Math.round(nowMs() - p.t0);
       const isBuild = spec.kind === 'build';
-      this.rec({ d: isBuild ? 'build' : 'find', g: p.deg, c: p.wrong === 0 ? 1 : 0, ms, e: p.wrong, n: p.targets.length, bo: spec.mode === 'both' ? 1 : undefined });
-      if (spec.mode === 'both') {
-        p.phase = 'play'; p.resolvedFind = true; this.startPlayPhase();
-        this.view.phase = 'play'; this.view.text = 'Now play one'; this.view.listening = this.inputMode === 'mic'; this.view.selfGrade = this.inputMode === 'self';
-        this.emit(); return;
-      }
+      this.rec({ d: isBuild ? 'build' : 'find', g: p.deg, c: p.wrong === 0 ? 1 : 0, ms, e: p.wrong, n: p.targets.length });
       this.resolve(p.wrong === 0, p.wrong === 0 ? 'Clean' : p.wrong + (p.wrong === 1 ? ' miss' : ' misses'), ms);
     }
     answer(deg) {
@@ -1721,29 +1739,43 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const p = this.prompt; if (!p || p.resolved) return;
       if (p.to) { clearTimeout(p.to); this.timers.delete(p.to); }
       const used = ms == null ? KNOB.playTimeout : ms;
-      this.rec({ d: 'call', g: p.deg, c: ok ? 1 : 0, ms: used, e: (p.wrongNotes || []).length, n: 1, i: self ? 'self' : 'mic', p: (p.wrongNotes || []).length ? p.wrongNotes : undefined, bo: this.specOf(this.seg).mode === 'both' ? 1 : undefined });
+      this.rec({ d: 'call', g: p.deg, c: ok ? 1 : 0, ms: used, e: (p.wrongNotes || []).length, n: 1, i: self ? 'self' : 'mic', p: (p.wrongNotes || []).length ? p.wrongNotes : undefined });
       this.view.revealed = !ok; this.view.found = ok ? [] : p.targets.map(t => t.s + ':' + t.f);
       this.resolve(ok, ok ? (used / 1000).toFixed(1) + ' s' : this.inputMode === 'off' ? 'Not scored' : 'Not heard in time', used);
     }
     // ---- sweeps
+    // Down starts from the note under the top one: the top note is played once, at the turn.
+    sweepSeq(p) { return p.dirs[p.dirIdx] === 'up' ? p.expected : p.expected.slice(0, -1).reverse(); }
+    startSweepTimer() {
+      const p = this.prompt; if (!p) return;
+      if (p.to) { clearTimeout(p.to); this.timers.delete(p.to); }
+      p.to = this.after(KNOB.sweepTimeout, () => { if (this.prompt === p && !p.resolved) { p.timedOut = true; this.finishSweepDir(false); } });
+    }
     sweepNote(n, tPerf) {
-      const p = this.prompt; const dir = p.dirs[p.dirIdx];
-      const seq = dir === 'up' ? p.expected : p.expected.slice().reverse();
+      const p = this.prompt;
+      const seq = this.sweepSeq(p);
       if (tPerf < p.sweepT + 120) return;
       const want = seq[p.seqIdx], strict = this.settings.strictOctave;
       const ok = strict ? n.midi === want : mod(n.midi, 12) === mod(want, 12);
       if (ok) { p.seqIdx++; p.noteMs.push(tPerf); this.view.seqIdx = p.seqIdx; this.view.detected.ok = true; if (p.seqIdx >= seq.length) return this.finishSweepDir(true); }
-      else { if (mod(n.midi, 12) !== mod(seq[Math.max(0, p.seqIdx - 1)], 12) || p.seqIdx === 0) { p.sweepErr++; this.view.detected.ok = false; } }
+      else {
+        // a re-struck or still-ringing previous note is not an error (at the turn that is the top note)
+        const prev = p.seqIdx > 0 ? seq[p.seqIdx - 1] : p.dirIdx > 0 ? p.expected[p.expected.length - 1] : null;
+        if (prev == null || mod(n.midi, 12) !== mod(prev, 12)) { p.sweepErr++; this.view.detected.ok = false; }
+      }
       this.emit();
     }
     sweepSelf(ok) { this.finishSweepDir(ok, true); }
     finishSweepDir(ok, self) {
-      const p = this.prompt, dir = p.dirs[p.dirIdx], total = p.expected.length;
+      const p = this.prompt, dir = p.dirs[p.dirIdx], total = this.sweepSeq(p).length;
+      if (p.to) { clearTimeout(p.to); this.timers.delete(p.to); p.to = null; }
       const ms = Math.round(nowMs() - p.sweepT);
       this.rec({ d: 'sweep', g: p.deg, c: p.sweepErr === 0 && ok ? 1 : 0, ms: ok ? ms : KNOB.sweepTimeout, e: p.sweepErr + (ok ? 0 : 1), n: total, i: self ? 'self' : 'mic', dir });
       p.dirIdx++;
-      if (p.dirIdx >= p.dirs.length) { this.resolve(ok && p.sweepErr === 0, 'Sweep done', ms); return; }
-      p.seqIdx = 0; p.sweepErr = 0; p.sweepT = nowMs(); p.noteMs = [];
+      p.allOk = (p.allOk !== false) && ok && p.sweepErr === 0;
+      if (!ok) p.dirIdx = p.dirs.length;
+      if (p.dirIdx >= p.dirs.length) { this.resolve(p.allOk, p.allOk ? 'Sweep done' : p.timedOut ? 'Time\'s up' : this.inputMode === 'off' ? 'Not scored' : 'Missed', ms); return; }
+      p.seqIdx = 0; p.sweepErr = 0; p.sweepT = nowMs(); p.noteMs = []; this.startSweepTimer();
       this.clockSync(); this.setView();
     }
     resolve(ok, text, ms) {
@@ -2120,7 +2152,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   const sec = ms => (ms / 1000).toFixed(1) + ' s';
   const sgn = (x, unit) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(Math.round(x)) + unit;
   function unitName(id) { return CT.unitById(id).name; }
-  function degPlural(dg) { return dg === 'R' ? 'roots' : dg === '3' ? '3rds' : '5ths'; }
+  function degPlural(dg) { return dg === 'R' ? 'roots' : dg === '3' ? '3rds' : dg === '7' ? '7ths' : '5ths'; }
   function interpret(S) {
     const out = [];
     if (!S.n) { out.push('Nothing logged in this period yet. One 20-prompt session is enough to start the picture.'); return out; }
@@ -2197,8 +2229,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const DEGCOL = { R: 'var(--R)', '3': 'var(--T)', '5': 'var(--F)' };
-  const DEGHEX = { R: '#f6b73c', '3': '#4cc2ff', '5': '#b58cff' };
+  const DEGCOL = { R: 'var(--R)', '3': 'var(--T)', '5': 'var(--F)', '7': 'var(--S)' };
+  const DEGHEX = { R: '#f6b73c', '3': '#4cc2ff', '5': '#b58cff', '7': '#ff8fc8' };
   const SVGNS = 'http://www.w3.org/2000/svg';
   const STRING_NAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
   const INLAYS = { 3: 1, 5: 1, 7: 1, 9: 1, 12: 2, 15: 1, 17: 1, 19: 1, 21: 1 };
@@ -2276,6 +2308,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   function toneName(rootName, deg, third, fifth) {
     if (deg === 'R') return spell(rootName, 0, 0);
     if (deg === '3') return spell(rootName, 2, third);
+    if (deg === '7') return spell(rootName, 6, third === 3 ? 10 : 11);
     return spell(rootName, 4, fifth || 7);
   }
   const prettyChord = n => { n = String(n); const r = n[0] + (n[1] === 'b' ? '♭' : n[1] === '#' ? '♯' : ''), rest = n.slice(n[1] === 'b' || n[1] === '#' ? 2 : 1); return r + rest.replace(/b(?=\d)/g, '♭').replace(/#/g, '♯'); };
@@ -2314,6 +2347,84 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     for (let i = 1; i < 4; i++) g += slash(x0 + i * B + 20, true);
     return `<svg class="staffcard" viewBox="0 0 ${W} 170" xmlns="${SVGNS}">${g}</svg>`;
   }
+  // ------------------------------------------------------------------ CAGED shape diagram
+  // A small horizontal neck for the current position: low E at the bottom, each shape's R/3/5 in its
+  // colour, joined string to string, roots as rings. Two shapes blend into each other where they meet.
+  const SHAPECOL = { C: '#ff6161', A: '#5c8dff', G: '#2fc8c8', E: '#4fcf6c', D: '#f4c94a' };
+  // The chord voicing that gives each shape its name: one note per string, frets relative to the root on the
+  // shape's anchor string (from the open C, A, G, E and D chords). 3rds sit a fret lower on minor chords.
+  const VOICING = {
+    C: [[0, -3, '3'], [1, 0, 'R'], [2, -1, '3'], [3, -3, '5'], [4, -2, 'R'], [5, -3, '3']],
+    A: [[0, 0, '5'], [1, 0, 'R'], [2, 2, '5'], [3, 2, 'R'], [4, 2, '3'], [5, 0, '5']],
+    G: [[0, 0, 'R'], [1, -1, '3'], [2, -3, '5'], [3, -3, 'R'], [4, -3, '3'], [5, 0, 'R']],
+    E: [[0, 0, 'R'], [1, 2, '5'], [2, 2, 'R'], [3, 1, '3'], [4, 0, '5'], [5, 0, 'R']],
+    D: [[2, 0, 'R'], [3, 2, '5'], [4, 3, 'R'], [5, 2, '3']]
+  };
+  let cagedN = 0;
+  function cagedDiagram(pl, o) {
+    o = o || {};
+    const parts = (pl.parts || []).slice().sort((a, b) => a.lo - b.lo);
+    if (!parts.length) return '';
+    const lo = Math.max(0, Math.min.apply(null, parts.map(p => p.lo))), hi = Math.max.apply(null, parts.map(p => p.hi));
+    const c0 = Math.max(1, lo), cols = hi - c0 + 1, open = lo === 0;
+    const cell = 30, sp = 12, left = 12 + (open ? cell * 0.55 : 0), top = 11, bot = top + 5 * sp, W = left + cols * cell + 12, H = bot + 23;
+    const xb = f => left + (f - c0 + 1) * cell, xf = f => f === 0 ? left - cell * 0.42 : xb(f) - cell / 2, ys = s => top + (5 - s) * sp;
+    const id = 'cg' + (++cagedN), x0 = xb(c0 - 1), x1 = xb(hi);
+    const ctr = p => (p.lo + p.hi) / 2;
+    // background: each shape's colour over its window; across an overlap (or the boundary) one fades into the next
+    const stops = [], at = (x, col, a) => stops.push(`<stop offset="${Math.max(0, Math.min(1, (x - x0) / (x1 - x0))).toFixed(3)}" stop-color="${col}" stop-opacity="${a}"/>`);
+    const A = 0.17, fade = cell * 0.45;
+    at(x0, SHAPECOL[parts[0].shape], 0); at(x0 + fade, SHAPECOL[parts[0].shape], A);
+    for (let i = 1; i < parts.length; i++) {
+      const a = parts[i - 1], b = parts[i];
+      let bx0 = xb(Math.max(c0, b.lo) - 1), bx1 = xb(a.hi);
+      if (bx1 - bx0 < cell) { const m = (bx0 + bx1) / 2; bx0 = m - cell * 0.6; bx1 = m + cell * 0.6; }
+      at(bx0, SHAPECOL[a.shape], A); at(bx1, SHAPECOL[b.shape], A);
+    }
+    const last = SHAPECOL[parts[parts.length - 1].shape];
+    at(x1 - fade, last, A); at(x1, last, 0);
+    let g = `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x0}" x2="${x1}" y1="0" y2="0">${stops.join('')}</linearGradient></defs>`;
+    g += `<rect x="${x0}" y="${top - 7}" width="${x1 - x0}" height="${bot - top + 14}" fill="url(#${id})"/>`;
+    for (let f = c0; f <= hi; f++) {
+      if (!INLAYS[f]) continue;
+      const offs = INLAYS[f] === 2 ? [-sp, sp] : [0];
+      offs.forEach(d => { g += `<circle cx="${xb(f) - cell / 2}" cy="${top + 2.5 * sp + d}" r="2.6" fill="#2a333e"/>`; });
+    }
+    for (let f = c0 - 1; f <= hi; f++) {
+      const nut = f === 0;
+      g += `<line x1="${xb(f)}" x2="${xb(f)}" y1="${top - (nut ? 2 : 0)}" y2="${bot + (nut ? 2 : 0)}" stroke="${nut ? '#c9d2dc' : '#2e3844'}" stroke-width="${nut ? 3 : 1.2}"/>`;
+    }
+    for (let s = 0; s < 6; s++) g += `<line x1="${open ? left - cell * 0.75 : x0}" x2="${x1}" y1="${ys(s)}" y2="${ys(s)}" stroke="#56626f" stroke-width="${(1.5 - s * 0.12).toFixed(2)}"/>`;
+    // each shape's chord voicing is joined string to string; a tone takes the colour of the voicing it belongs to,
+    // otherwise of the shape whose window holds it (nearest centre where windows overlap)
+    const tones = pl.tones || [], at2 = (s, f) => tones.find(t => t.s === s && t.f === f);
+    const owner = new Map();
+    parts.forEach(p => {
+      const pts = (VOICING[p.shape] || []).map(([s, off, d]) => at2(s, p.r + off - (d === '3' && pl.q === 'minor' ? 1 : 0))).filter(Boolean);
+      pts.forEach(t => owner.set(t, p));
+      if (pts.length > 1) g += `<polyline points="${pts.map(t => xf(t.f) + ',' + ys(t.s)).join(' ')}" fill="none" stroke="${SHAPECOL[p.shape]}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-opacity=".8"/>`;
+    });
+    const own = t => { if (owner.has(t)) return owner.get(t); const inn = parts.filter(p => t.f >= p.lo && t.f <= p.hi); const c = inn.length ? inn : parts; return c.reduce((b, p) => Math.abs(ctr(p) - t.f) < Math.abs(ctr(b) - t.f) ? p : b, c[0]); };
+    const byPart = parts.map(() => []);
+    tones.forEach(t => byPart[parts.indexOf(own(t))].push(t));
+    byPart.forEach((ts, i) => {
+      const col = SHAPECOL[parts[i].shape];
+      ts.forEach(t => {
+        const x = xf(t.f), y = ys(t.s), lab = CT.degLabel(t.deg, pl.q);
+        if (t.deg === 'R') g += `<circle cx="${x}" cy="${y}" r="5.6" fill="#0d1116" stroke="${col}" stroke-width="1.8"/><text x="${x}" y="${y + 2.6}" font-size="7.2" font-weight="800" text-anchor="middle" fill="${col}">R</text>`;
+        else g += `<circle cx="${x}" cy="${y}" r="6.2" fill="${col}"/><text x="${x}" y="${y + 2.6}" font-size="${lab.length > 1 ? 6.4 : 7.4}" font-weight="800" text-anchor="middle" fill="#0a0c0f">${esc(lab)}</text>`;
+      });
+    });
+    // fret labels under each shape's root fret, as in the reference
+    let lastX = -99;
+    parts.forEach(p => {
+      if (p.r == null || p.r < c0) return; const x = xb(p.r) - cell / 2;
+      if (Math.abs(x - lastX) < cell * 1.2) return; lastX = x;
+      g += `<text x="${x}" y="${bot + 17}" font-size="9" font-weight="700" text-anchor="middle" fill="${SHAPECOL[p.shape]}">${p.r}fr</text>`;
+    });
+    const scale = o.scale || 1.45;
+    return `<svg class="caged" viewBox="0 0 ${W} ${H}" width="${Math.round(W * scale)}" height="${Math.round(H * scale)}" xmlns="${SVGNS}" role="img" aria-label="${esc(pl.shapeLabel)} diagram">${g}</svg>`;
+  }
   function isLandscape() { return window.matchMedia && window.matchMedia('(orientation: landscape)').matches; }
   function boardOrient(settings) {
     if (settings.board === 'vertical') return 'v'; if (settings.board === 'horizontal') return 'h';
@@ -2324,7 +2435,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const fmtDate = t => { const d = new Date(t); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
 
-  CT.ui = { $, $$, esc, DEGCOL, DEGHEX, boardSVG, staffStrip, staffCard, toneName, spell, boardOrient, fmtMs, pct, mmss, fmtDate, isLandscape };
+  CT.ui = { $, $$, esc, DEGCOL, DEGHEX, SHAPECOL, cagedDiagram, boardSVG, staffStrip, staffCard, toneName, spell, boardOrient, fmtMs, pct, mmss, fmtDate, isLandscape };
   if (typeof module !== 'undefined') module.exports = CT;
 })();
 
@@ -2357,6 +2468,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     minus: '<path d="M6 12h12"/>', plus: '<path d="M6 12h12M12 6v12"/>',
     metro: '<path d="M9 3h6l4 18H5z"/><path d="M12 15l5-8M7.5 15h9"/>',
     sweep: '<path d="M4 18l5-6 4 3 7-9"/><circle cx="4" cy="18" r="1.5" fill="currentColor"/><circle cx="20" cy="6" r="1.5" fill="currentColor"/>',
+    up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
     chev: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>',
     bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
     swap: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>',
@@ -2473,11 +2585,11 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   window.A = A;
   const ICON = {
     practice: '<svg viewBox="0 0 24 24"><path d="M4 18V6M9 18V6M14 18V6M19 18V6M3 8h18M3 13h18"/></svg>',
-    free: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/></svg>',
+    free: '<svg viewBox="0 0 24 24"><path d="M12.00 11.40 L12.14 11.31 L12.32 11.27 L12.52 11.26 L12.73 11.32 L12.94 11.43 L13.13 11.59 L13.29 11.82 L13.40 12.09 L13.45 12.40 L13.43 12.73 L13.33 13.06 L13.15 13.39 L12.89 13.68 L12.56 13.92 L12.16 14.09 L11.72 14.18 L11.25 14.18 L10.78 14.07 L10.32 13.85 L9.90 13.53 L9.54 13.11 L9.27 12.61 L9.10 12.05 L9.05 11.44 L9.14 10.81 L9.35 10.20 L9.70 9.63 L10.18 9.13 L10.76 8.73 L11.44 8.44 L12.17 8.30 L12.95 8.32 L13.72 8.50 L14.45 8.84 L15.12 9.34 L15.68 9.98 L16.11 10.74 L16.38 11.59 L16.47 12.49 L16.37 13.42 L16.08 14.33 L15.60 15.17 L14.94 15.92 L14.13 16.52 L13.19 16.96 L12.16 17.20 L11.09 17.22 L10.01 17.02 L8.98 16.60 L8.04 15.96 L7.24 15.13 L6.61 14.14 L6.19 13.01 L6.00 11.81 L6.07 10.58 L6.39 9.36 L6.96 8.22 L7.77 7.20 L8.78 6.35 L9.96 5.72 L11.26 5.34 L12.64 5.23 L14.03 5.41 L15.37 5.87 L16.61 6.60 L17.69 7.59 L18.56 8.79 L19.17 10.16 L19.49 11.65 L19.51 13.19 L19.20 14.72 L18.59 16.18 L17.67 17.50 L16.50 18.62 L15.10 19.48 L13.54 20.05 L11.87 20.30 L10.17 20.20 L8.50 19.75 L6.95 18.96"/></svg>',
     log: '<svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/></svg>',
     settings: '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>'
   };
-  const TABS = [['practice', 'Practice'], ['free', 'Free'], ['log', 'Log'], ['settings', 'Settings']];
+  const TABS = [['practice', 'Practice'], ['free', 'Open'], ['log', 'Log'], ['settings', 'Settings']];
   const parseV = v => (/^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v === 'true' ? true : v === 'false' ? false : v);
   function setS(path, val) {
     const p = path.split('.'); let o = A.settings;
@@ -2596,28 +2708,27 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   }
   function pips(t) { let s = ''; for (let i = 0; i < t.need; i++) s += `<i class="${i < t.recentPass ? 'p' : ''}"></i>`; return s; }
 
-  // ------------------------------------------------------------------ FREE
+  // ------------------------------------------------------------------ OPEN (internally still 'free', so saved sessions keep working)
   const DRILLS = [
     ['find', 'Find tasks', 'screen', 'Tap the asked chord tones on the diagram. Pick which task below.'],
     ['name', 'Name the note', 'screen', 'One fret is marked with a ?. Tap Root, 3rd or 5th to say which chord tone it is.'],
     ['build', 'Rebuild the chord', 'screen', 'Tap every root, 3rd and 5th in the shape, in any order.'],
     ['call', 'Call and response', 'guitar', 'The screen names a chord tone. Play it on the guitar inside the shown shape.'],
-    ['both', 'Find, then play', 'guitar', 'Tap every note of the asked degree on the diagram, then play one of them on the guitar.'],
-    ['sweep', 'Sweeps', 'guitar', 'Play every note of one degree in the shape, low to high, then back down.'],
+    ['sweep', 'Sweeps', 'guitar', 'Play every note of one degree in the shape, lowest to highest, then back down.'],
     ['land', 'Land on the beat', 'guitar', 'A backing band plays. Play the target chord tone so it sounds on beat 1 of the chord.']
   ];
   function freeHTML() {
     const f = A.free, st = A.settings, path = A.pathway || 'screen';
     const list = DRILLS.filter(d => d[2] === path);
     if (!f.drill || !list.some(d => d[0] === f.drill)) f.drill = list[0][0];
-    const multi = ['call', 'both', 'sweep'].indexOf(f.drill) >= 0;
-    const scr = screenDrill(f.drill); const eu = (!scr && f.unit === 'ALL') ? 'C' : f.unit;
-    let h = `<h1>Free practice</h1><div class="sub">Pick any drill, position and settings. Results are logged but don't unlock levels.</div>`;
+    const multi = ['call', 'sweep'].indexOf(f.drill) >= 0;
+    const scr = screenDrill(f.drill), eu = f.unit;
+    let h = `<h1>Open practice</h1><div class="sub">Pick any drill, position and settings. Results are logged but don't unlock levels.</div>`;
     h += `<h2>Drill</h2><div class="card" style="padding:4px 12px">${list.map(d => `<button class="step" data-act="free-set" data-k="drill" data-v="${d[0]}"><div class="dot${f.drill === d[0] ? ' m' : ''}">${f.drill === d[0] ? '✓' : ''}</div><div class="grow"><div style="font-weight:600">${d[1]}</div><div class="small">${d[3]}</div></div></button>`).join('')}</div>`;
     if (f.drill === 'find') h += `<h2>Task</h2><div class="chips">${CT.SCREEN.map(t => chip('free-task', `data-v="${t.key}"`, esc(t.title), f.task === t.key)).join('')}</div>`;
-    h += `<h2>Position</h2><div class="chips">${(scr ? [{ id: 'ALL', name: 'Mixed shapes' }] : []).concat(CT.UNITS).map(u => chip('free-set', `data-k="unit" data-v="${u.id}"`, u.name, eu === u.id)).join('')}</div>`;
+    h += `<h2>Position</h2><div class="chips">${CT.UNITS.concat([{ id: 'ALL', name: 'Mixed' }]).map(u => chip('free-set', `data-k="unit" data-v="${u.id}"`, u.name, eu === u.id)).join('')}</div>`;
     h += `<div class="field"><label>Chord quality</label>${seg('free-set', 'quality', [['major', 'Major'], ['minor', 'Minor'], ['mix', 'Mix']], f.quality)}</div>`;
-    if (multi) h += `<div class="field"><label>Degrees to ask for</label><div class="chips">${['R', '3', '5'].map(d => chip('free-deg', `data-v="${d}"`, `<span class="dg-${d}">${d === '3' && f.quality === 'minor' ? '♭3' : d}</span>`, f.degs.indexOf(d) >= 0)).join('')}</div></div>`;
+    if (multi) h += `<div class="field"><label>Degrees to ask for</label><div class="chips">${['R', '3', '5', '7'].map(d => chip('free-deg', `data-v="${d}"`, `<span class="dg-${d}">${(d === '3' || d === '7') && f.quality === 'minor' ? '♭' + d : d}</span>`, f.degs.indexOf(d) >= 0, d === '7' ? ' extra' : '')).join('')}</div></div>`;
     if (f.drill === 'land') {
       h += `<h2>Backing track</h2><div class="field"><label>Loop</label><div class="chips">${[1, 2, 3, 4].map(r => chip('free-set', `data-k="rung" data-v="${r}"`, CT.RUNG_NAME[r], f.rung === r)).join('')}</div></div>`;
       h += `<div class="field"><label>Targets</label>${seg('free-set', 'plan', [['fixed', 'One degree'], ['announced', 'Shown ahead'], ['live', 'Called live']], f.plan)}</div>`;
@@ -2642,12 +2753,12 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   }
   function freeCfg() {
     const f = A.free, st = A.settings;
-    const specs = { find: { kind: 'task', mode: 'screen', tasks: (CT.stepDef(f.task) || CT.stepDef('t3')).tasks, key: f.task }, call: { kind: 'degree', mode: 'play' }, both: { kind: 'degree', mode: 'both' }, name: { kind: 'name', mode: 'screen' }, build: { kind: 'build', mode: 'screen' }, sweep: { kind: 'sweep', mode: 'play' }, land: { kind: 'land', mode: 'play', rung: f.rung, plan: f.plan, deg: f.deg } };
+    const specs = { find: { kind: 'task', mode: 'screen', tasks: (CT.stepDef(f.task) || CT.stepDef('t3')).tasks, key: f.task }, call: { kind: 'degree', mode: 'play' }, name: { kind: 'name', mode: 'screen' }, build: { kind: 'build', mode: 'screen' }, sweep: { kind: 'sweep', mode: 'play' }, land: { kind: 'land', mode: 'play', rung: f.rung, plan: f.plan, deg: f.deg } };
     const drill = f.drill || 'find';
     const spec = Object.assign({ degs: f.degs.length ? f.degs.slice() : ['3'] }, specs[drill]);
     if (drill === 'name' || drill === 'build') spec.degs = ['R', '3', '5'];
     const title = (drill === 'find' ? (CT.stepDef(f.task) || CT.stepDef('t3')).title : DRILLS.find(d => d[0] === drill)[1]) + (drill === 'land' ? ' · ' + CT.RUNG_NAME[f.rung] : '');
-    const scr = screenDrill(drill), unitId = (!scr && f.unit === 'ALL') ? 'C' : f.unit;
+    const scr = screenDrill(drill), unitId = f.unit;
     return { kind: 'free', title, quality: f.quality, style: st.style, input: scr ? 'self' : 'mic', gated: false, tempo: drill === 'land' ? (f.bpm || freeDefaultBpm()) : undefined, segments: [{ unitId, stepKey: null, spec, sec: 36000, count: f.count || 20, role: 'main', title }] };
   }
   function packetCfg(plan) {
@@ -2720,6 +2831,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       <div class="field"><label>Prompts per session</label>${seg('set', 'promptCount', COUNTS.map(c => [c, String(c)]), st.promptCount)}</div>
       <div class="field"><label>Key order</label>${seg('set', 'keyOrder', [['random', 'Random'], ['fifths', 'Circle of 5ths'], ['chromatic', 'Chromatic']], st.keyOrder)}</div>
       ${sw('showRoots', 'Show roots as anchors', 'Roots appear on the diagram while you hunt for 3rds and 5ths')}
+      <div class="field"><label>Shape diagram</label>${seg('set', 'shapeDiagram', [['always', 'Always'], ['after', 'After answer'], ['off', 'Off']], st.shapeDiagram)}</div>
       ${sw('countIn', 'Count-in bar before backing tracks')}${sw('metronomeCall', 'Metronome click during guitar prompts')}${sw('wakeLock', 'Keep the screen awake in sessions')}</div>`;
     h += `<h2>Mastery</h2><div class="card">${range('accPct', 'Accuracy needed', 70, 100, 1, RANGEFMT.accPct)}${range('speedMs', 'Response time per target', 1000, 4000, 100, RANGEFMT.speedMs)}
       <div class="field"><label>Clean sessions in a row</label>${seg('set', 'sessionsNeeded', [[1, '1'], [2, '2'], [3, '3']], st.sessionsNeeded)}</div>
@@ -2756,7 +2868,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       if (s.kind === 'land') { const tier = CT.tierOf(CT.progressStore.tiers(), sh.u, s.rung); h += `<div class="rrow" style="margin-top:10px">${I('metro', 18)}<span class="grow small">Tempo ${tier + 1} of 5</span><b>${CT.tempoFor(st.style, s.rung, tier, st.tempoAdj)} bpm</b></div>`; }
       h += `<div class="ctlrow" style="margin-top:14px">${K.stepper('sheet-count', cnt, s.kind === 'land' ? 'landings' : 'prompts')}</div>`;
       if (t.unlocked) h += `<button class="btn primary block" data-act="start-step" data-u="${sh.u}" data-k="${sh.k}">${I(t.mastered ? 'retry' : 'play', 18)}${t.mastered ? 'Retake' : 'Start'}</button>`;
-      else h += `<div class="notice">${I('lock', 16)} Locked</div><button class="btn block" data-act="open-in-free" data-u="${sh.u}" data-k="${sh.k}">Try it in Free practice</button>`;
+      else h += `<div class="notice">${I('lock', 16)} Locked</div><button class="btn block" data-act="open-in-free" data-u="${sh.u}" data-k="${sh.k}">Try it in Open practice</button>`;
       h += `</div>`; return h;
     }
     if (sh.type === 'coach') return CT.kit.coachHTML(sh, st);
@@ -2912,7 +3024,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     if (spec.kind === 'name') ctl = `${fbTxt}<div class="ansrow">${['R', '3', '5'].map(d => `<button class="btn gbtn${v.answered === d ? ' picked' : ''}" data-act="answer" data-v="${d}" aria-label="${CT.degWord(d, q)}">${K.glyph(d, q, 40)}</button>`).join('')}</div>`;
     else if (land) ctl = '<div id="landpanel"></div>';
     else if (playing) {
-      if (spec.kind === 'sweep') ctl = `<div class="seq">${(v.seq || []).map((n, i) => `<span class="${i < (v.seqIdx || 0) ? 'd' : ''}">${i < (v.seqIdx || 0) ? n : '·'}</span>`).join('')}</div>`;
+      if (spec.kind === 'sweep') ctl = `<div class="seq"><span class="sdir" aria-label="${v.dir === 'down' ? 'High to low' : 'Low to high'}">${I(v.dir === 'down' ? 'down' : 'up', 18)}</span>${(v.seq || []).map((n, i) => `<span class="${i < (v.seqIdx || 0) ? 'd' : ''}">${i < (v.seqIdx || 0) ? n : '·'}</span>`).join('')}</div>`;
       ctl += (spec.kind === 'sweep' ? '' : fbTxt) + micRow(v, s, showBtn);
     } else ctl = `${fbTxt}<div class="row" style="justify-content:center;gap:10px">${showBtn}</div>`;
     // what to find: degree glyphs in place of sentences
@@ -2928,6 +3040,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       goal = playing && spec.kind === 'degree' ? `<div class="goal">${K.ring(1, 124, 8, DEGCOL[v.deg], null, g, 'tring')}</div>` : `<div class="goal">${g}</div>`;
     }
     const chordChips = v.pl ? `<div class="cchips"><span class="cchip"><b>${esc(CT.pcName(v.pl.key, q).replace('b', '♭').replace('#', '♯'))}</b>${q === 'minor' ? 'minor' : 'major'}</span><span class="cchip"><b>${esc(v.pl.shapeLabel.replace(/ shapes?$/, ''))}</b>shape</span></div>` : '';
+    const dmode = A.settings.shapeDiagram || 'always';
+    const diagram = v.pl && !land && dmode !== 'off' ? `<div class="cagedwrap${dmode === 'after' && !v.resolved ? ' hold' : ''}">${U.cagedDiagram(v.pl)}</div>` : '';
     let ov = '';
     if (v.status === 'paused') ov = `<div class="ov"><span class="pico">${I('pause', 30)}</span>${v.notice ? `<div class="notice">${esc(v.notice)}</div>` : ''}<button class="btn primary" data-act="s-resume">${I('play', 18)}Resume</button><div class="ovgrid"><button class="btn" data-act="s-finish">${I('check', 20)}<span>Score it</span></button><button class="btn" data-act="s-save">${I('home', 20)}<span>Save, leave</span></button><button class="btn bad" data-act="s-discard">${I('x', 20)}<span>Discard</span></button></div></div>`;
     else if (v.countdown) ov = `<div class="ov"><div class="num">${v.countdown}</div></div>`;
@@ -2935,7 +3049,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     const stepKey = seg.stepKey || (spec.key && CT.stepDef(spec.key) ? spec.key : null);
     const toast = v.notice && v.status !== 'paused' ? `<div class="toast">${I(v.micOff ? 'micoff' : 'help', 18)}<span>${esc(v.notice)}</span></div>` : '';
     root.innerHTML = `<div class="sess"><div class="shead"><button class="iconbtn" data-act="s-pause" aria-label="Pause">${I('pause', 18)}</button><div class="prog" id="prog">${progHTML(v, s)}</div><div id="timer">${timerText(v, s)}</div>${stepKey ? `<button class="iconbtn" data-act="s-help" data-k="${stepKey}" aria-label="How it works">${I('help', 18)}</button>` : ''}</div>${toast}
-      <div class="lcol"><div class="prompt">${land ? '' : chordChips}${goal}${v.phase === 'play' && spec.mode === 'both' ? `<div class="small">Now play one</div>` : ''}</div>${land && !wide ? '' : `<div class="ctl-slot">${ctl}</div>`}</div>
+      <div class="lcol"><div class="prompt">${land ? '' : chordChips}${diagram}${goal}</div>${land && !wide ? '' : `<div class="ctl-slot">${ctl}</div>`}</div>
       <div class="rcol"><div class="boardwrap" id="boardbox">${boardHTML(v, s)}</div>${land && !wide ? `<div class="controls">${ctl}</div>` : ''}</div>${ov}</div>`;
     if (land) { A.landSig = ''; A.staffSig = ''; updateLand(); }
     paintLevels();
@@ -3168,7 +3282,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         A.sheet = null; renderSheet(); const u = d.u, k = d.k;
         withCoach(k, () => startStep(u, k, n)); break;
       }
-      case 'open-in-free': { A.sheet = null; renderSheet(); const s = CT.stepDef(d.k); A.free.unit = d.u; A.free.drill = s.kind === 'task' ? 'find' : s.kind === 'land' ? 'land' : s.kind === 'degree' ? (s.mode === 'screen' ? 'find' : s.mode === 'play' ? 'call' : 'both') : s.kind === 'name' ? 'name' : s.kind === 'build' ? 'build' : 'sweep'; if (s.degs) A.free.degs = s.degs.slice(); if (s.kind === 'task') { A.free.task = s.key; } if (s.kind === 'land') { A.free.rung = s.rung; A.free.plan = s.plan; A.free.deg = s.deg || '3'; } A.tab = 'free'; render(); break; }
+      case 'open-in-free': { A.sheet = null; renderSheet(); const s = CT.stepDef(d.k); A.free.unit = d.u; A.free.drill = s.kind === 'task' ? 'find' : s.kind === 'land' ? 'land' : s.kind === 'degree' ? (s.mode === 'screen' ? 'find' : 'call') : s.kind === 'name' ? 'name' : s.kind === 'build' ? 'build' : 'sweep'; if (s.degs) A.free.degs = s.degs.slice(); if (s.kind === 'task') { A.free.task = s.key; } if (s.kind === 'land') { A.free.rung = s.rung; A.free.plan = s.plan; A.free.deg = s.deg || '3'; } A.tab = 'free'; render(); break; }
       case 'resume-active': { const sv = CT.activeStore.get(); if (sv) { if (!A.pathway) { const sp = sv.cfg.segments[0].spec || CT.stepDef(sv.cfg.segments[0].stepKey) || {}; A.pathway = sp.mode === 'screen' ? 'screen' : 'guitar'; } startSession(null, sv); } break; }
       case 'drop-active': CT.activeStore.set(null); render(); break;
       case 'free-set': A.free[d.k] = parseV(d.v); render(); break;
@@ -3215,7 +3329,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   function endSession() { A.session = null; wakeLock(false); A.tab = A.returnTab || 'practice'; render(); }
   function startOpenMode() {
     const unit = A.free.unit; const u = CT.unitById(unit);
-    if (u.shapes.length !== 1) { alert('Open-position practice uses single shapes. Pick C, A, G, E or D in Free practice first.'); return; }
+    if (u.shapes.length !== 1) { alert('Open-position practice uses single shapes. Pick C, A, G, E or D in Open practice first.'); return; }
     const cfg = { kind: 'free', title: 'Open position · ' + u.name, quality: A.settings.quality === 'mix' ? 'major' : A.settings.quality, style: A.settings.style, input: 'self', gated: false, open: true, segments: [{ unitId: unit, stepKey: null, spec: { kind: 'degree', mode: 'screen', degs: ['R', '3', '5'] }, sec: 36000, count: A.settings.promptCount, role: 'main', title: 'Open shape · ' + u.name }] };
     startSession(cfg);
   }

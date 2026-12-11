@@ -52,22 +52,36 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
     const recs = lastLog(4).map(r => [r.d, r.g, r.c, r.ms, r.e, r.i]); const mic = A.session.inputMode; A.session.cancel(false); A.endSession();
     return { recs, mic };
   });
-  // 4. both
-  R.both = await page.evaluate(async () => {
-    await startFree({ drill: 'both', unit: 'G', quality: 'major', degs: ['5'] }, 20);
-    const p = A.session.prompt; for (const t of p.targets) { A.session.tap(t.s, t.f); await wait(50); }
-    await wait(300); const ph = A.session.view.phase; inject(pcMidi(p.targetPCs[0], 50)); await wait(300);
-    const recs = lastLog(2).map(r => [r.d, r.c, r.bo, r.i]); A.session.cancel(false); A.endSession(); return { ph, recs };
+  // 4. 7th (opt-in) and Mixed position on a guitar drill
+  R.seventh = await page.evaluate(async () => {
+    await startFree({ drill: 'call', unit: 'ALL', quality: 'minor', degs: ['7'] }, 20);
+    const out = [];
+    for (let i = 0; i < 3; i++) {
+      await wait(250); const p = A.session.prompt; if (!p) { await wait(600); continue; }
+      out.push({ u: p.pl.unit, pc: p.targetPCs[0], want: (p.pl.key + 10) % 12, n: p.targets.length, label: CT.degLabel(p.deg, p.pl.q) });
+      inject(pcMidi(p.targetPCs[0], 52)); await wait(1300);
+    }
+    const recs = lastLog(3).map(r => [r.d, r.g, r.c]); A.session.cancel(false); A.endSession(); return { out, recs };
   });
-  // 5. sweep
+  // 5. sweep: strict octave, top note played once at the turn
   R.sweep = await page.evaluate(async () => {
+    A.settings.strictOctave = true;
     await startFree({ drill: 'sweep', unit: 'D', quality: 'major', degs: ['3'] }, 20);
-    await wait(250); const p = A.session.prompt; const up = p.expected.slice(), down = up.slice().reverse();
+    await wait(250); const p = A.session.prompt; const up = p.expected.slice(), down = up.slice(0, -1).reverse();
     for (const m of up) { inject(m); await wait(180); }
-    await wait(300); const mid = [A.session.view.text, A.session.prompt.dirIdx];
+    await wait(300); const mid = [A.session.view.text, A.session.prompt.dirIdx, A.session.view.dir];
+    inject(up[up.length - 1]); await wait(180); // re-struck top note: not an error
     for (const m of down) { inject(m); await wait(180); }
-    await wait(300); const recs = lastLog(2).map(r => [r.d, r.dir, r.c, r.n, r.e, r.ms]);
-    A.session.cancel(false); A.endSession(); return { notes: up.length, mid, recs };
+    await wait(300); const recs = lastLog(2).map(r => [r.d, r.dir, r.c, r.n, r.e]); const fb = A.session.view.feedback && A.session.view.feedback.text;
+    A.session.cancel(false); A.endSession(); A.settings.strictOctave = false; return { notes: up.length, mid, recs, fb };
+  });
+  // 6. sweep timeout: a stalled sweep ends as a miss after 14 s
+  R.sweepTimeout = await page.evaluate(async () => {
+    await startFree({ drill: 'sweep', unit: 'E', quality: 'major', degs: ['5'] }, 20);
+    await wait(250); const p = A.session.prompt; inject(p.expected[0]);
+    await wait(13000); const before = p.resolved; await wait(1600);
+    const r = lastLog(1)[0]; const fb = A.session.view.feedback && A.session.view.feedback.text; A.session.cancel(false); A.endSession();
+    return { before, after: p.resolved, rec: [r.d, r.c, r.ms], fb };
   });
   console.log(JSON.stringify(R, null, 1));
   console.log('ERRORS', errs.length ? errs.join('\n') : 'none');

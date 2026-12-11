@@ -27,6 +27,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     minus: '<path d="M6 12h12"/>', plus: '<path d="M6 12h12M12 6v12"/>',
     metro: '<path d="M9 3h6l4 18H5z"/><path d="M12 15l5-8M7.5 15h9"/>',
     sweep: '<path d="M4 18l5-6 4 3 7-9"/><circle cx="4" cy="18" r="1.5" fill="currentColor"/><circle cx="20" cy="6" r="1.5" fill="currentColor"/>',
+    up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
     chev: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>',
     bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
     swap: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>',

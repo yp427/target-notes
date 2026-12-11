@@ -3,9 +3,9 @@
 Single-file iPhone web app (dark UI) for drilling 3rds and 5ths inside CAGED shapes. Build: `python3 build.py` concatenates `src/0*.js` into `dist/bundle.js` and inlines everything into `dist/index.html`. build.py also copies sw.js into dist. Host dist/ on GitHub Pages (mic and storage need https; a local file:// copy falls back to self-grading). Tests are in `test/` (Playwright with /usr/bin/google-chrome, local server `python3 -m http.server 8765 --directory dist`).
 
 ## Design (locked)
-- Title screen: pick a pathway, Screen or Guitar. Home, Free and Settings show only that pathway. Switch from the home header or Settings.
+- Title screen: pick a pathway, Screen or Guitar. Home, Open and Settings show only that pathway. Switch from the home header or Settings.
 - Every step has a first-time-user instruction (`how` in 05_program.js), shown on the home card, the step sheet and as a help line in each prompt.
-- Guitar pathway shows no fretboard: landing drills use a scrolling slash-chart staff (chord symbols above, coloured R/3/5 target badges on the landing beat, fixed green playhead) and the next loop is built at the start of the current one so upcoming chords are always visible. Play/sweep prompts show a one-bar staff card with the chord symbol and the asked degree; the answer note name appears after the prompt resolves. Find, then play keeps the fretboard for its tap phase. Chord symbols are spelled with sharps in sharp keys.
+- Guitar pathway shows no fretboard: landing drills use a scrolling slash-chart staff (chord symbols above, coloured R/3/5 target badges on the landing beat, fixed green playhead) and the next loop is built at the start of the current one so upcoming chords are always visible. Play/sweep prompts show a one-bar staff card with the chord symbol and the asked degree; the answer note name appears after the prompt resolves. Every non-landing prompt also shows a small horizontal CAGED diagram of the current position under the shape name (shape colours C red, A blue, G teal, E green, D yellow; pairs blend; roots as rings; Settings > Shape diagram: Always, After answer, Off). Chord symbols are spelled with sharps in sharp keys.
 - Sessions are counted in prompts (10/20/30/40/50, default 20) on both pathways. No minute-based sessions. Note-timing rules stay.
 - Shapes in order: C, A, C+A; G, E, G+E; D, D+E. Blends use the union window. Keys avoid open strings. Hidden open-position mode in Settings > Advanced.
 - Acoustic ceiling fret 12, electric 15. Major, minor or mix.
@@ -25,3 +25,10 @@ All stages built and tested headless (screen levels, ordering penalty, play dril
 
 ## Writing preferences for replies
 Direct, concise. No "it's not X, it's Y", no em dashes, no rule of three, no filler or hedging, no appended follow-up questions.
+
+## Modes (2026-12-11)
+- "Free" is now called **Open** in the UI (spiral tab icon). Internal ids stay `free` so saved sessions and exports keep working.
+- "Find, then play" was removed. A saved session of it resumes as a plain play prompt.
+- Open mode Position list ends with **Mixed** (every shape and pair, random), for screen and guitar drills.
+- Degrees to ask for includes an opt-in **7** (major 7th on major chords, flat 7th on minor). Off by default, never part of the learning pathway or mastery.
+- Sweeps: the top note is played once at the turn (down starts one note lower), each direction times out after 14 s, and an arrow shows the direction.
