@@ -31,4 +31,5 @@ Direct, concise. No "it's not X, it's Y", no em dashes, no rule of three, no fil
 - "Find, then play" was removed. A saved session of it resumes as a plain play prompt.
 - Open mode Position list ends with **Mixed** (every shape and pair, random), for screen and guitar drills.
 - Degrees to ask for includes an opt-in **7** (major 7th on major chords, flat 7th on minor). Off by default, never part of the learning pathway or mastery.
-- Sweeps: the top note is played once at the turn (down starts one note lower), each direction times out after 14 s, and an arrow shows the direction.
+- Sweeps: one direction per prompt, each octave of the degree once, exact octaves always (right note in the wrong octave neither advances nor counts as an error). The first third of a session is low to high, the next third high to low, then mixed, with a banner at each switch. 14 s timeout per prompt. The mic clock is synced at the start of each sweep (before this, notes were ignored for as long as the page had been open before audio started).
+- Play prompts and sweeps change key every prompt (no repeats of the same key in a row).

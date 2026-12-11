@@ -138,7 +138,7 @@
     ['name', 'Name the note', 'screen', 'One fret is marked with a ?. Tap Root, 3rd or 5th to say which chord tone it is.'],
     ['build', 'Rebuild the chord', 'screen', 'Tap every root, 3rd and 5th in the shape, in any order.'],
     ['call', 'Call and response', 'guitar', 'The screen names a chord tone. Play it on the guitar inside the shown shape.'],
-    ['sweep', 'Sweeps', 'guitar', 'Play every note of one degree in the shape, lowest to highest, then back down.'],
+    ['sweep', 'Sweeps', 'guitar', 'Play every note of one degree in the shape, exact octaves, one direction per prompt: low to high, then high to low, then mixed.'],
     ['land', 'Land on the beat', 'guitar', 'A backing band plays. Play the target chord tone so it sounds on beat 1 of the chord.']
   ];
   function freeHTML() {
@@ -250,7 +250,7 @@
       <div class="field"><label>Mic sensitivity</label>${seg('set', 'micSens', [['low', 'Low'], ['normal', 'Normal'], ['high', 'High'], ['max', 'Max']], st.micSens)}</div><div class="small">Raise it if soft notes are missed. Lower it if the mic picks up notes you did not play.</div>
       ${range('micOffsetMs', 'Timing offset', -150, 250, 5, RANGEFMT.micOffsetMs)}
       <div class="field"><label>Backing keys while the mic is on</label>${seg('set', 'keysWithMic', [['on', 'Full'], ['quiet', 'Quiet'], ['off', 'Muted']], st.keysWithMic)}</div>
-      ${sw('strictOctave', 'Strict octave', 'Landings must fall within the position pitch range; sweeps must match octave')}</div>`;
+      ${sw('strictOctave', 'Strict octave', 'Landings must fall within the position pitch range. Sweeps always need exact octaves.')}</div>`;
     h += `<h2>Practice</h2><div class="card"><div class="field" style="margin-top:0"><label>Default chord quality</label>${seg('set', 'quality', [['major', 'Major'], ['minor', 'Minor'], ['mix', 'Mix']], st.quality)}</div>
       <div class="field"><label>Prompts per session</label>${seg('set', 'promptCount', COUNTS.map(c => [c, String(c)]), st.promptCount)}</div>
       <div class="field"><label>Key order</label>${seg('set', 'keyOrder', [['random', 'Random'], ['fifths', 'Circle of 5ths'], ['chromatic', 'Chromatic']], st.keyOrder)}</div>

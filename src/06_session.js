@@ -6,7 +6,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const mod = (n, m) => ((n % m) + m) % m;
   const uid = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-  const BLOCK = { degree: 3, name: 4, build: 2, sweep: 2, land: 2, task: 1 };
+  const BLOCK = { degree: 1, name: 4, build: 2, sweep: 1, land: 2, task: 1 };
+  const SWEEP_BANNER = { up: '↑  Low to high', down: '↓  High to low', mix: '↕  Mixed directions' };
   const KNOB = { tapFlash: 380, between: 520, playTimeout: 9000, sweepTimeout: 14000 };
 
   function degPC(root, deg, chordOrQ) {
@@ -198,11 +199,13 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
           if (ss.last && ss.keyBag.length > 1 && ss.keyBag[ss.keyBag.length - 1].id === ss.last) ss.keyBag.unshift(ss.keyBag.pop());
         }
         pl = ss.keyBag.pop();
+        // never the same key twice in a row (Mixed and Mix quality can hold one key more than once)
+        if (ss.lastKey != null && pl.key === ss.lastKey) { const j = ss.keyBag.findIndex(x => x.key !== ss.lastKey); if (j >= 0) { const alt = ss.keyBag.splice(j, 1)[0]; ss.keyBag.push(pl); pl = alt; } }
       } else {
         const sorted = pool.slice().sort(st.keyOrder === 'fifths' ? (a, b) => ((a.key * 7) % 12) - ((b.key * 7) % 12) || (a.q < b.q ? -1 : 1) : (a, b) => a.key - b.key || (a.q < b.q ? -1 : 1));
         ss.walk = (ss.walk == null ? -1 : ss.walk) + 1; pl = sorted[ss.walk % sorted.length];
       }
-      ss.last = pl.id;
+      ss.last = pl.id; ss.lastKey = pl.key;
       ss.block = { left: (BLOCK[kind] || 3) - 1, pl };
       return pl;
     }
@@ -211,6 +214,14 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       if (this.status !== 'running') return;
       const seg = this.seg, spec = this.specOf(seg), ss = this.segState[this.segIdx];
       if ((ss.replay && !ss.prompts.length) || (!ss.replay && this.budgetDone() && ss.n >= 1)) return this.endSegment();
+      // Sweeps run in three parts: low to high, then high to low, then mixed. A banner marks each switch.
+      if (spec.kind === 'sweep' && !ss.replay && seg.count) {
+        const third = Math.max(1, Math.round(seg.count / 3)), ph = ss.n < third ? 'up' : ss.n < 2 * third ? 'down' : 'mix';
+        if (ss.sweepPhase !== ph) {
+          ss.sweepPhase = ph; this.view.transition = SWEEP_BANNER[ph]; this.emit();
+          this.after(1500, () => { this.view.transition = null; this.newPrompt(); }); return;
+        }
+      }
       let pl, deg, desc = null;
       if (ss.replay) {
         desc = ss.prompts.shift();
@@ -234,9 +245,11 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         p.targets = pl.tones.slice(); p.deg = 'M'; p.desc = { u: pl.unit, k: pl.key, q: pl.q, g: 'M' };
       } else if (spec.kind === 'sweep') {
         p.targets = CT.tonesByDeg(pl, deg); p.phase = 'sweep';
-        p.expected = CT.sortedUniqueMidi(p.targets); p.dirs = p.expected.length > 1 ? ['up', 'down'] : ['up'];
-        p.dirIdx = 0; p.seqIdx = 0; p.sweepErr = 0; p.sweepT = nowMs(); p.noteMs = []; this.startSweepTimer();
-        p.desc = { u: pl.unit, k: pl.key, q: pl.q, g: deg };
+        p.expected = CT.sortedUniqueMidi(p.targets);
+        const dir = desc && desc.dir ? desc.dir : ss.sweepPhase === 'down' ? 'down' : ss.sweepPhase === 'mix' ? pick(['up', 'down']) : 'up';
+        p.dirs = [dir];
+        p.dirIdx = 0; p.seqIdx = 0; p.sweepErr = 0; p.sweepT = nowMs(); p.noteMs = []; this.clockSync(); this.startSweepTimer();
+        p.desc = { u: pl.unit, k: pl.key, q: pl.q, g: deg, dir };
       } else {
         p.targets = CT.tonesByDeg(pl, deg); p.desc = { u: pl.unit, k: pl.key, q: pl.q, g: deg };
         if (spec.mode === 'play') { p.phase = 'play'; this.startPlayPhase(); }
@@ -365,8 +378,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       this.resolve(ok, ok ? (used / 1000).toFixed(1) + ' s' : this.inputMode === 'off' ? 'Not scored' : 'Not heard in time', used);
     }
     // ---- sweeps
-    // Down starts from the note under the top one: the top note is played once, at the turn.
-    sweepSeq(p) { return p.dirs[p.dirIdx] === 'up' ? p.expected : p.expected.slice(0, -1).reverse(); }
+    // One direction per prompt, every note of the degree once, in exact octaves.
+    sweepSeq(p) { return p.dirs[p.dirIdx] === 'up' ? p.expected : p.expected.slice().reverse(); }
     startSweepTimer() {
       const p = this.prompt; if (!p) return;
       if (p.to) { clearTimeout(p.to); this.timers.delete(p.to); }
@@ -376,13 +389,14 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const p = this.prompt;
       const seq = this.sweepSeq(p);
       if (tPerf < p.sweepT + 120) return;
-      const want = seq[p.seqIdx], strict = this.settings.strictOctave;
-      const ok = strict ? n.midi === want : mod(n.midi, 12) === mod(want, 12);
+      const want = seq[p.seqIdx];
+      const ok = n.midi === want;
       if (ok) { p.seqIdx++; p.noteMs.push(tPerf); this.view.seqIdx = p.seqIdx; this.view.detected.ok = true; if (p.seqIdx >= seq.length) return this.finishSweepDir(true); }
       else {
-        // a re-struck or still-ringing previous note is not an error (at the turn that is the top note)
-        const prev = p.seqIdx > 0 ? seq[p.seqIdx - 1] : p.dirIdx > 0 ? p.expected[p.expected.length - 1] : null;
-        if (prev == null || mod(n.midi, 12) !== mod(prev, 12)) { p.sweepErr++; this.view.detected.ok = false; }
+        // the right note in the wrong octave (or the last one again) doesn't move you on and isn't an error,
+        // so a pitch tracker's octave slip can't sink a sweep. Any other note is an error.
+        this.view.detected.ok = false;
+        if (mod(n.midi, 12) !== mod(want, 12)) p.sweepErr++;
       }
       this.emit();
     }

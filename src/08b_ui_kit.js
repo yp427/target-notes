@@ -99,7 +99,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const d = s.degs.length === 1 ? s.degs[0] : '3';
       pages.push({ pic: `<div class="coachseq">${s.degs.length === 1 ? glyph(d, q, 72) : `<span class="glseq">${s.degs.map(x => glyph(x, q, 52)).join('')}</span>`}</div><div class="coachstaff">${U.staffCard({ sym: 'A', mark: { deg: d, label: CT.degLabel(d, q) } })}</div>`, line: s.degs.length === 1 ? 'Play a ' + CT.degWord(d, q) + ' in the shape' : 'Play the tone that’s called', sub: 'The mic listens. Show me reveals it and counts as a miss.' });
     } else if (s.kind === 'sweep') {
-      pages.push({ pic: `<div class="coachseq sweep">${['R', '3', '5', 'R', '3', '5'].map((d, i) => glyph(d, q, 34 + i * 3)).join('')}</div>`, line: 'Every note of one degree, low to high, then back down', sub: 'The mic ticks each note off as it hears it.' });
+      pages.push({ pic: `<div class="coachseq sweep">${I('up', 26)}${['R', 'R', 'R'].map((d, i) => glyph(d, q, 34 + i * 8)).join('')}</div>`, line: 'Every note of one degree in the shape, each octave once', sub: 'Low to high first, then high to low, then mixed. Exact octaves only.' });
     } else if (s.kind === 'land') {
       const d = s.plan === 'fixed' ? s.deg : '3';
       pages.push({ pic: `<div class="coachseq">${I('band', 40)}</div>${beatsPic(d, q)}`, line: s.plan === 'fixed' ? 'Land the ' + CT.degWord(d, q) + ' on beat 1' : s.plan === 'live' ? 'Targets appear two beats early. Land them on beat 1' : 'Read the target ahead. Land it on beat 1', sub: 'Follow the chart. Hit the note as it crosses the green line.' });

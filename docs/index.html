@@ -1216,7 +1216,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     { key: 'play3', track: 'play', cat: 'Guitar', title: 'Play a 3rd', kind: 'degree', mode: 'play', degs: ['3'], core: true, blurb: 'Play any 3rd in the position, fast.', how: 'A chord and shape appear on screen. Play any 3rd of that chord inside the shape. With the mic on, the app hears the note and moves on. Stuck? Tap Show me.' },
     { key: 'play5', track: 'play', cat: 'Guitar', title: 'Play a 5th', kind: 'degree', mode: 'play', degs: ['5'], core: true, blurb: 'Play any 5th in the position, fast.', how: 'Play any 5th of the chord inside the shape. With the mic on, the app hears the note and moves on. Stuck? Tap Show me.' },
     { key: 'playmix', track: 'play', cat: 'Guitar', title: 'Call and response', kind: 'degree', mode: 'play', degs: ['R', '3', '5'], core: true, blurb: 'Root, 3rd or 5th, called at random.', how: 'Each prompt asks for a root, 3rd or 5th at random. Read the prompt, then play that note inside the shape.' },
-    { key: 'sweep', track: 'play', cat: 'Guitar', title: 'Sweeps', kind: 'sweep', mode: 'play', degs: ['R', '3', '5'], core: true, blurb: 'Play every one of a degree, low to high, then back down.', how: 'Play every note of the asked degree in the shape, one at a time, lowest pitch to highest. Then play them back down. The dots on screen fill in as each note is heard.' },
+    { key: 'sweep', track: 'play', cat: 'Guitar', title: 'Sweeps', kind: 'sweep', mode: 'play', degs: ['R', '3', '5'], core: true, blurb: 'Play every one of a degree in the shape, octave by octave.', how: 'Play every note of the asked degree in the shape, one at a time, each octave once. The first third of the session goes low to high, the next third high to low, then the direction changes from prompt to prompt. The right note in the wrong octave doesn\'t count. The dots fill in as each note is heard.' },
     { key: 'L1r', track: 'play', cat: 'Land', rung: 1, title: 'One chord · root', kind: 'land', plan: 'fixed', deg: 'R', core: true, blurb: 'Land the root on beat 1 as the loop comes around.', how: 'A backing band loops one chord. Play the root so it sounds on beat 1, the first beat of each loop. The chart shows the chord, the target and the beat.' },
     { key: 'L1t', track: 'play', cat: 'Land', rung: 1, title: 'One chord · 3rd', kind: 'land', plan: 'fixed', deg: '3', core: true, blurb: 'Land the 3rd on beat 1.', how: 'Same loop. Play the 3rd so it sounds on beat 1 each time the loop comes around.' },
     { key: 'L1f', track: 'play', cat: 'Land', rung: 1, title: 'One chord · 5th', kind: 'land', plan: 'fixed', deg: '5', core: true, blurb: 'Land the 5th on beat 1.', how: 'Same loop. Play the 5th on beat 1 each time the loop comes around.' },
@@ -1385,7 +1385,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const mod = (n, m) => ((n % m) + m) % m;
   const uid = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-  const BLOCK = { degree: 3, name: 4, build: 2, sweep: 2, land: 2, task: 1 };
+  const BLOCK = { degree: 1, name: 4, build: 2, sweep: 1, land: 2, task: 1 };
+  const SWEEP_BANNER = { up: '↑  Low to high', down: '↓  High to low', mix: '↕  Mixed directions' };
   const KNOB = { tapFlash: 380, between: 520, playTimeout: 9000, sweepTimeout: 14000 };
 
   function degPC(root, deg, chordOrQ) {
@@ -1577,11 +1578,13 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
           if (ss.last && ss.keyBag.length > 1 && ss.keyBag[ss.keyBag.length - 1].id === ss.last) ss.keyBag.unshift(ss.keyBag.pop());
         }
         pl = ss.keyBag.pop();
+        // never the same key twice in a row (Mixed and Mix quality can hold one key more than once)
+        if (ss.lastKey != null && pl.key === ss.lastKey) { const j = ss.keyBag.findIndex(x => x.key !== ss.lastKey); if (j >= 0) { const alt = ss.keyBag.splice(j, 1)[0]; ss.keyBag.push(pl); pl = alt; } }
       } else {
         const sorted = pool.slice().sort(st.keyOrder === 'fifths' ? (a, b) => ((a.key * 7) % 12) - ((b.key * 7) % 12) || (a.q < b.q ? -1 : 1) : (a, b) => a.key - b.key || (a.q < b.q ? -1 : 1));
         ss.walk = (ss.walk == null ? -1 : ss.walk) + 1; pl = sorted[ss.walk % sorted.length];
       }
-      ss.last = pl.id;
+      ss.last = pl.id; ss.lastKey = pl.key;
       ss.block = { left: (BLOCK[kind] || 3) - 1, pl };
       return pl;
     }
@@ -1590,6 +1593,14 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       if (this.status !== 'running') return;
       const seg = this.seg, spec = this.specOf(seg), ss = this.segState[this.segIdx];
       if ((ss.replay && !ss.prompts.length) || (!ss.replay && this.budgetDone() && ss.n >= 1)) return this.endSegment();
+      // Sweeps run in three parts: low to high, then high to low, then mixed. A banner marks each switch.
+      if (spec.kind === 'sweep' && !ss.replay && seg.count) {
+        const third = Math.max(1, Math.round(seg.count / 3)), ph = ss.n < third ? 'up' : ss.n < 2 * third ? 'down' : 'mix';
+        if (ss.sweepPhase !== ph) {
+          ss.sweepPhase = ph; this.view.transition = SWEEP_BANNER[ph]; this.emit();
+          this.after(1500, () => { this.view.transition = null; this.newPrompt(); }); return;
+        }
+      }
       let pl, deg, desc = null;
       if (ss.replay) {
         desc = ss.prompts.shift();
@@ -1613,9 +1624,11 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         p.targets = pl.tones.slice(); p.deg = 'M'; p.desc = { u: pl.unit, k: pl.key, q: pl.q, g: 'M' };
       } else if (spec.kind === 'sweep') {
         p.targets = CT.tonesByDeg(pl, deg); p.phase = 'sweep';
-        p.expected = CT.sortedUniqueMidi(p.targets); p.dirs = p.expected.length > 1 ? ['up', 'down'] : ['up'];
-        p.dirIdx = 0; p.seqIdx = 0; p.sweepErr = 0; p.sweepT = nowMs(); p.noteMs = []; this.startSweepTimer();
-        p.desc = { u: pl.unit, k: pl.key, q: pl.q, g: deg };
+        p.expected = CT.sortedUniqueMidi(p.targets);
+        const dir = desc && desc.dir ? desc.dir : ss.sweepPhase === 'down' ? 'down' : ss.sweepPhase === 'mix' ? pick(['up', 'down']) : 'up';
+        p.dirs = [dir];
+        p.dirIdx = 0; p.seqIdx = 0; p.sweepErr = 0; p.sweepT = nowMs(); p.noteMs = []; this.clockSync(); this.startSweepTimer();
+        p.desc = { u: pl.unit, k: pl.key, q: pl.q, g: deg, dir };
       } else {
         p.targets = CT.tonesByDeg(pl, deg); p.desc = { u: pl.unit, k: pl.key, q: pl.q, g: deg };
         if (spec.mode === 'play') { p.phase = 'play'; this.startPlayPhase(); }
@@ -1744,8 +1757,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       this.resolve(ok, ok ? (used / 1000).toFixed(1) + ' s' : this.inputMode === 'off' ? 'Not scored' : 'Not heard in time', used);
     }
     // ---- sweeps
-    // Down starts from the note under the top one: the top note is played once, at the turn.
-    sweepSeq(p) { return p.dirs[p.dirIdx] === 'up' ? p.expected : p.expected.slice(0, -1).reverse(); }
+    // One direction per prompt, every note of the degree once, in exact octaves.
+    sweepSeq(p) { return p.dirs[p.dirIdx] === 'up' ? p.expected : p.expected.slice().reverse(); }
     startSweepTimer() {
       const p = this.prompt; if (!p) return;
       if (p.to) { clearTimeout(p.to); this.timers.delete(p.to); }
@@ -1755,13 +1768,14 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const p = this.prompt;
       const seq = this.sweepSeq(p);
       if (tPerf < p.sweepT + 120) return;
-      const want = seq[p.seqIdx], strict = this.settings.strictOctave;
-      const ok = strict ? n.midi === want : mod(n.midi, 12) === mod(want, 12);
+      const want = seq[p.seqIdx];
+      const ok = n.midi === want;
       if (ok) { p.seqIdx++; p.noteMs.push(tPerf); this.view.seqIdx = p.seqIdx; this.view.detected.ok = true; if (p.seqIdx >= seq.length) return this.finishSweepDir(true); }
       else {
-        // a re-struck or still-ringing previous note is not an error (at the turn that is the top note)
-        const prev = p.seqIdx > 0 ? seq[p.seqIdx - 1] : p.dirIdx > 0 ? p.expected[p.expected.length - 1] : null;
-        if (prev == null || mod(n.midi, 12) !== mod(prev, 12)) { p.sweepErr++; this.view.detected.ok = false; }
+        // the right note in the wrong octave (or the last one again) doesn't move you on and isn't an error,
+        // so a pitch tracker's octave slip can't sink a sweep. Any other note is an error.
+        this.view.detected.ok = false;
+        if (mod(n.midi, 12) !== mod(want, 12)) p.sweepErr++;
       }
       this.emit();
     }
@@ -2540,7 +2554,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const d = s.degs.length === 1 ? s.degs[0] : '3';
       pages.push({ pic: `<div class="coachseq">${s.degs.length === 1 ? glyph(d, q, 72) : `<span class="glseq">${s.degs.map(x => glyph(x, q, 52)).join('')}</span>`}</div><div class="coachstaff">${U.staffCard({ sym: 'A', mark: { deg: d, label: CT.degLabel(d, q) } })}</div>`, line: s.degs.length === 1 ? 'Play a ' + CT.degWord(d, q) + ' in the shape' : 'Play the tone that’s called', sub: 'The mic listens. Show me reveals it and counts as a miss.' });
     } else if (s.kind === 'sweep') {
-      pages.push({ pic: `<div class="coachseq sweep">${['R', '3', '5', 'R', '3', '5'].map((d, i) => glyph(d, q, 34 + i * 3)).join('')}</div>`, line: 'Every note of one degree, low to high, then back down', sub: 'The mic ticks each note off as it hears it.' });
+      pages.push({ pic: `<div class="coachseq sweep">${I('up', 26)}${['R', 'R', 'R'].map((d, i) => glyph(d, q, 34 + i * 8)).join('')}</div>`, line: 'Every note of one degree in the shape, each octave once', sub: 'Low to high first, then high to low, then mixed. Exact octaves only.' });
     } else if (s.kind === 'land') {
       const d = s.plan === 'fixed' ? s.deg : '3';
       pages.push({ pic: `<div class="coachseq">${I('band', 40)}</div>${beatsPic(d, q)}`, line: s.plan === 'fixed' ? 'Land the ' + CT.degWord(d, q) + ' on beat 1' : s.plan === 'live' ? 'Targets appear two beats early. Land them on beat 1' : 'Read the target ahead. Land it on beat 1', sub: 'Follow the chart. Hit the note as it crosses the green line.' });
@@ -2714,7 +2728,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     ['name', 'Name the note', 'screen', 'One fret is marked with a ?. Tap Root, 3rd or 5th to say which chord tone it is.'],
     ['build', 'Rebuild the chord', 'screen', 'Tap every root, 3rd and 5th in the shape, in any order.'],
     ['call', 'Call and response', 'guitar', 'The screen names a chord tone. Play it on the guitar inside the shown shape.'],
-    ['sweep', 'Sweeps', 'guitar', 'Play every note of one degree in the shape, lowest to highest, then back down.'],
+    ['sweep', 'Sweeps', 'guitar', 'Play every note of one degree in the shape, exact octaves, one direction per prompt: low to high, then high to low, then mixed.'],
     ['land', 'Land on the beat', 'guitar', 'A backing band plays. Play the target chord tone so it sounds on beat 1 of the chord.']
   ];
   function freeHTML() {
@@ -2826,7 +2840,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       <div class="field"><label>Mic sensitivity</label>${seg('set', 'micSens', [['low', 'Low'], ['normal', 'Normal'], ['high', 'High'], ['max', 'Max']], st.micSens)}</div><div class="small">Raise it if soft notes are missed. Lower it if the mic picks up notes you did not play.</div>
       ${range('micOffsetMs', 'Timing offset', -150, 250, 5, RANGEFMT.micOffsetMs)}
       <div class="field"><label>Backing keys while the mic is on</label>${seg('set', 'keysWithMic', [['on', 'Full'], ['quiet', 'Quiet'], ['off', 'Muted']], st.keysWithMic)}</div>
-      ${sw('strictOctave', 'Strict octave', 'Landings must fall within the position pitch range; sweeps must match octave')}</div>`;
+      ${sw('strictOctave', 'Strict octave', 'Landings must fall within the position pitch range. Sweeps always need exact octaves.')}</div>`;
     h += `<h2>Practice</h2><div class="card"><div class="field" style="margin-top:0"><label>Default chord quality</label>${seg('set', 'quality', [['major', 'Major'], ['minor', 'Minor'], ['mix', 'Mix']], st.quality)}</div>
       <div class="field"><label>Prompts per session</label>${seg('set', 'promptCount', COUNTS.map(c => [c, String(c)]), st.promptCount)}</div>
       <div class="field"><label>Key order</label>${seg('set', 'keyOrder', [['random', 'Random'], ['fifths', 'Circle of 5ths'], ['chromatic', 'Chromatic']], st.keyOrder)}</div>
