@@ -100,13 +100,13 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   function exportAll() {
     logFlush();
     return JSON.stringify({
-      app: 'target-notes', version: 1, exported: new Date().toISOString(),
+      app: 'targetnote', version: 1, exported: new Date().toISOString(),
       settings: get('settings', {}), log: logAll(), sessions: sessions(), progress: progress(), tiers: tiers()
     });
   }
   function importAll(text) {
     const o = JSON.parse(text);
-    if (!o || (o.app !== 'target-notes' && o.app !== 'chord-tones')) throw new Error('Not a targetnote export');
+    if (!o || (o.app !== 'targetnote' && o.app !== 'target-notes' && o.app !== 'chord-tones')) throw new Error('Not a targetnote export');
     set('settings', o.settings || {}); logReplace(o.log || []); set('sessions', o.sessions || []);
     set('progress', o.progress || {}); set('tiers', o.tiers || {});
   }
