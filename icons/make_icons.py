@@ -18,11 +18,11 @@ def bez(p0, p1, p2, p3, n=48):
 def pick():
     """Standard-shape pick, y down, tip at the bottom. Broad rounded shoulders,
     gently bulging sides and a round (not pointed) tip, like a real 351."""
-    segs = [((0, -0.50), (0.30, -0.52), (0.48, -0.43), (0.47, -0.20)),
+    segs = [((0, -0.53), (0.27, -0.53), (0.47, -0.45), (0.47, -0.20)),
             ((0.47, -0.20), (0.46, 0.04), (0.26, 0.30), (0.12, 0.44)),
             ((0.12, 0.44), (0.05, 0.51), (-0.05, 0.51), (-0.12, 0.44)),
             ((-0.12, 0.44), (-0.26, 0.30), (-0.46, 0.04), (-0.47, -0.20)),
-            ((-0.47, -0.20), (-0.48, -0.43), (-0.30, -0.52), (0, -0.50))]
+            ((-0.47, -0.20), (-0.47, -0.45), (-0.27, -0.53), (0, -0.53))]
     pts = [p for s in segs for p in bez(*s)]
     # Positive angle in y-down coords swings the tip down and to the left.
     return affinity.rotate(Polygon(pts), 18, origin=(0, 0))
@@ -32,12 +32,15 @@ def mark(bars, ratio=1.5, slope=-9, round_=0.25):
     degrees (negative rises to the right, as in the reference logo)."""
     p = pick()
     x0, y0, x1, y1 = p.bounds
-    period = (y1 - y0) / (bars - 1 + ratio / (ratio + 1))
+    # Leave a sliver of the pick's top uncovered, so the first bar has a
+    # straight top edge instead of following the curved outline.
+    inset = 0.06 * (y1 - y0)
+    period = (y1 - y0 - inset) / (bars - 1 + ratio / (ratio + 1))
     bar = period * ratio / (ratio + 1)
     cx = (x0 + x1) / 2
     out = []
     for k in range(bars + 2):
-        y = y0 + k * period
+        y = y0 + inset + k * period
         band = affinity.rotate(box(x0 - 1, y, x1 + 1, y + bar), slope, origin=(cx, y + bar / 2))
         s = band.intersection(p)
         if s.is_empty or s.area < bar * bar * 0.6:

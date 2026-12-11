@@ -285,3 +285,4 @@ h2 .ic{display:inline-block;vertical-align:-2px;margin-right:2px}
 #brand svg{height:22px;width:auto;display:block}
 #app:has(#tabs[hidden]) #brand{display:none}
 #app:not(:has(#tabs[hidden])) #view{padding-top:10px}
+.title h1.tlogo{margin:6px 0 10px;line-height:0;color:#fff}.title h1.tlogo svg{height:44px;width:auto;max-width:100%}

@@ -60,7 +60,7 @@
   const LEGEND = `<div class="legend"><span><i style="background:var(--R)"></i>Root</span><span><i style="background:var(--T)"></i>3rd</span><span><i style="background:var(--F)"></i>5th</span></div>`;
   function titleHTML() {
     const K = CT.kit, I = K.I, st = A.settings;
-    let h = `<div class="title"><div class="logo">${K.glyph('R', 'major', 30)}${K.glyph('3', 'major', 30)}${K.glyph('5', 'major', 30)}</div><h1>Target Notes</h1><div class="sub" style="font-size:15px">Chord tones inside CAGED shapes.</div></div>`;
+    let h = `<div class="title"><h1 class="tlogo">${brandSVG()}</h1><div class="sub" style="font-size:15px">Chord tones inside CAGED shapes.</div></div>`;
     const act = CT.activeStore.get();
     if (act) h += pausedCard(act);
     const tile = (k, icon, name, badges) => `<button class="ptile${st.pathway === k ? ' last' : ''}" data-act="pick-path" data-v="${k}"><span class="pico">${I(icon, 30)}</span><b>${name}</b><span class="pbadges">${badges.map(b => `<span>${I(b[0], 16)}${b[1]}</span>`).join('')}</span></button>`;
@@ -82,7 +82,7 @@
     const path = A.pathway || 'screen';
     const S = CT.summarize({ log: CT.log.all(), sessions: CT.sessionsStore.all(), days: 7 });
     const q = st.quality === 'minor' ? 'minor' : 'major';
-    let h = `<div class="hhead"><h1>Target Notes</h1>${S.streak ? `<span class="streak">${I('flame', 16)}${S.streak}</span>` : ''}<div class="grow"></div>${pathToggle(path)}</div>`;
+    let h = `<div class="hhead">${S.streak ? `<span class="streak">${I('flame', 16)}${S.streak}</span>` : ''}<div class="grow"></div>${pathToggle(path)}</div>`;
     if (act) h += pausedCard(act);
     const help = k => `<button class="xbtn" data-act="coach" data-k="${k}" aria-label="How it works">${I('help', 22)}</button>`;
     if (path === 'screen') {
@@ -312,6 +312,9 @@
   }
   function showSheet(s) { A.sheet = s; renderSheet(); }
   function renderSheet() { const r = $('#sheetroot'); r.innerHTML = A.sheet ? `<div class="sheet-bg" data-act="bg">${sheetHTML()}</div>` : ''; }
+
+  // Brand lockup (mark + wordmark), inlined once in #brand by build.py.
+  function brandSVG() { const el = document.querySelector('#brand svg'); return el ? el.outerHTML : 'targetnote'; }
 
   // ------------------------------------------------------------------ ROUTER
   function render() {
@@ -722,7 +725,7 @@
       case 'demo-band': demoBand(); break;
       case 'export-json': { const t = CT.exportAll(); if (!download('target-notes-export.json', t, 'application/json')) showSheet({ type: 'text', title: 'Export', sub: 'Copy this and keep it somewhere safe.', text: t, readonly: true, filename: 'target-notes-export.json' }); else showSheet({ type: 'text', title: 'Export', sub: 'Saved as a file. The text is here too, if you want to copy it.', text: t, readonly: true, filename: 'target-notes-export.json' }); break; }
       case 'export-csv': { const t = CT.exportCSV(); showSheet({ type: 'text', title: 'CSV export', sub: 'One row per attempt.', text: t, readonly: true, filename: 'target-notes-log.csv' }); break; }
-      case 'import': showSheet({ type: 'text', title: 'Import', sub: 'Paste a Target Notes JSON export. It replaces what is here.', text: '', import: true }); break;
+      case 'import': showSheet({ type: 'text', title: 'Import', sub: 'Paste a targetnote JSON export. It replaces what is here.', text: '', import: true }); break;
       case 'do-import': { try { CT.importAll($('#txt').value); A.settings = CT.settings(); A.sheet = null; renderSheet(); render(); } catch (err) { alert('Could not import: ' + err.message); } break; }
       case 'copy-txt': { const t = $('#txt'); t.select(); try { document.execCommand('copy'); } catch (er) { } if (navigator.clipboard) navigator.clipboard.writeText(t.value).catch(() => { }); break; }
       case 'save-txt': download(d.name, $('#txt').value); break;
