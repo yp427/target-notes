@@ -1,4 +1,4 @@
-# Target Notes: handoff brief (formerly Chord Tones)
+# targetnote: handoff brief (formerly Target Notes, before that Chord Tones)
 
 Single-file iPhone web app (dark UI) for drilling 3rds and 5ths inside CAGED shapes. Build: `python3 build.py` concatenates `src/0*.js` into `dist/bundle.js` and inlines everything into `dist/index.html`. build.py also copies sw.js into dist. Host dist/ on GitHub Pages (mic and storage need https; a local file:// copy falls back to self-grading). Tests are in `test/` (Playwright with /usr/bin/google-chrome, local server `python3 -m http.server 8765 --directory dist`).
 
