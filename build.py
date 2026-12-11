@@ -9,4 +9,5 @@ open('dist/index.html','w').write(t)
 open('dist/bundle.js','w').write(js)
 import shutil
 shutil.copy('sw.js','dist/sw.js')
+os.makedirs('docs',exist_ok=True); shutil.copy('dist/index.html','docs/index.html'); shutil.copy('sw.js','docs/sw.js')
 print('built',len(t)//1024,'KB')
