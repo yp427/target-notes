@@ -195,10 +195,16 @@ select{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
 .pico{width:52px;height:52px;border-radius:14px;background:var(--accd);color:var(--acc);display:flex;align-items:center;justify-content:center;flex:0 0 auto}.pico.sm{width:36px;height:36px;border-radius:10px}
 /* title */
 .title .logo{gap:7px}
-.ptiles{display:flex;gap:10px}
-.ptile{flex:1;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px 14px;display:flex;flex-direction:column;gap:12px}
+.ptiles{display:flex;gap:12px}
+.ptile{flex:1;min-width:0;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px 12px 20px;display:flex;flex-direction:column;align-items:center;gap:10px}
 .ptile.last{border-color:var(--accb)}.ptile:active{transform:scale(.98)}
-.ptile b{font-size:20px}
+.ptile b{font-size:21px;margin-top:4px}
+.pico.big{width:min(30vw,116px);height:min(30vw,116px);border-radius:28px}.pico.big svg{width:56%;height:56%}
+.pdesc{color:var(--dim);font-size:13px;line-height:1.35;font-weight:500;text-wrap:balance}
+.landing{min-height:calc(100% - 40px);display:flex;flex-direction:column}.landing .pickwrap{margin:auto 0;padding:24px 0 8vh}
+.howplay{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:118px}
+.howmic{width:48px;height:48px;border-radius:50%;background:var(--accd);color:var(--acc);display:flex;align-items:center;justify-content:center}
+
 .pbadges{display:flex;flex-direction:column;gap:6px}.pbadges span{display:flex;align-items:center;gap:7px;color:var(--dim);font-size:12px;font-weight:600}
 .howstrip{display:flex;gap:8px}
 .howc{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px 6px 10px;display:flex;flex-direction:column;align-items:center;gap:6px}
@@ -299,6 +305,7 @@ h2 .ic{display:inline-block;vertical-align:-2px;margin-right:2px}
 /* Brand header: shown on the section screens (whenever the tab bar is). */
 #brand{flex:none;display:flex;align-items:center;padding:calc(var(--safe-t) + 12px) 16px 4px;color:var(--text)}
 #brand svg{height:22px;width:auto;display:block}
+#brandbtn{display:flex;align-items:center;padding:6px 8px 6px 0;margin:-6px 0;border-radius:10px;color:inherit}#brandbtn:active{opacity:.6}
 #app:has(#tabs[hidden]) #brand{display:none}
 #app:not(:has(#tabs[hidden])) #view{padding-top:10px}
 .title h1.tlogo{margin:6px 0 10px;line-height:0;color:var(--text)}.title h1.tlogo svg{height:44px;width:auto;max-width:100%}
