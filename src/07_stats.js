@@ -103,7 +103,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   const sec = ms => (ms / 1000).toFixed(1) + ' s';
   const sgn = (x, unit) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(Math.round(x)) + unit;
   function unitName(id) { return CT.unitById(id).name; }
-  function degPlural(dg) { return dg === 'R' ? 'roots' : dg === '3' ? '3rds' : '5ths'; }
+  function degPlural(dg) { return dg === 'R' ? 'roots' : dg === '3' ? '3rds' : dg === '7' ? '7ths' : '5ths'; }
   function interpret(S) {
     const out = [];
     if (!S.n) { out.push('Nothing logged in this period yet. One 20-prompt session is enough to start the picture.'); return out; }

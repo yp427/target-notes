@@ -6,11 +6,13 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const mod = (n, m) => ((n % m) + m) % m;
   const uid = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-  const BLOCK = { degree: 3, name: 4, build: 2, sweep: 2, land: 2, task: 1 };
+  const BLOCK = { degree: 1, name: 4, build: 2, sweep: 1, land: 2, task: 1 };
+  const SWEEP_BANNER = { up: '↑  Low to high', down: '↓  High to low', mix: '↕  Mixed directions' };
   const KNOB = { tapFlash: 380, between: 520, playTimeout: 9000, sweepTimeout: 14000 };
 
   function degPC(root, deg, chordOrQ) {
     if (deg === 'R') return mod(root, 12);
+    if (deg === '7') return mod(root + (chordOrQ && typeof chordOrQ === 'object' ? (chordOrQ.third === 3 ? 10 : 11) : CT.seventhInt(chordOrQ)), 12);
     if (deg === '5') return mod(root + (chordOrQ && chordOrQ.fifth ? chordOrQ.fifth : 7), 12);
     const third = chordOrQ && typeof chordOrQ === 'object' ? chordOrQ.third : CT.thirdInt(chordOrQ);
     return mod(root + third, 12);
@@ -51,6 +53,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
 
   class Session {
     constructor(cfg, env) {
+      // "Find, then play" was removed: a saved session of it carries on as a plain play prompt
+      cfg.segments.forEach(sg => { if (sg.spec && sg.spec.mode === 'both') sg.spec.mode = 'play'; });
       this.cfg = cfg; this.env = env; this.id = cfg.id || uid(); cfg.id = this.id;
       this.settings = env.getSettings();
       this.segIdx = -1; this.seg = null; this.prompt = null; this.status = 'ready';
@@ -63,7 +67,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     // ---------------------------------------------------------------- lifecycle
     after(ms, fn) { const id = setTimeout(() => { this.timers.delete(id); fn(); }, ms); this.timers.add(id); return id; }
     clearTimers() { this.timers.forEach(t => clearTimeout(t)); this.timers.clear(); }
-    needsPlay() { return this.cfg.segments.some(s => { const sp = this.specOf(s); return sp.mode === 'play' || sp.mode === 'both' || sp.kind === 'sweep' || sp.kind === 'land' || sp.kind === 'jam'; }); }
+    needsPlay() { return this.cfg.segments.some(s => { const sp = this.specOf(s); return sp.mode === 'play' || sp.kind === 'sweep' || sp.kind === 'land' || sp.kind === 'jam'; }); }
     specOf(seg) { return seg.spec || CT.stepDef(seg.stepKey) || { kind: 'jam', mode: 'play', rung: 1 }; }
     async start(resumeAt) {
       const env = this.env, st = this.settings;
@@ -159,7 +163,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       if (!this.seg) return this.finish();
       const spec = this.specOf(this.seg);
       this.view = Object.assign({}, this.view, { segIdx: this.segIdx, segCount: this.cfg.segments.length, segTitle: this.seg.title || spec.title, role: this.seg.role, kind: spec.kind, mode: spec.mode, budgetMs: this.seg.sec * 1000, notice: this.view.notice });
-      if (spec.mode === 'play' || spec.mode === 'both' || spec.kind === 'sweep') {
+      if (spec.mode === 'play' || spec.kind === 'sweep') {
         if (this.settings.metronomeCall && spec.kind !== 'land' && spec.kind !== 'jam' && this.env.ctx) {
           const bpm = clamp(60 + (this.settings.tempoAdj || 0), 40, 100);
           this.metro = this.metro || new Metro(this.env.ctx); this.metro.start(bpm);
@@ -195,11 +199,13 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
           if (ss.last && ss.keyBag.length > 1 && ss.keyBag[ss.keyBag.length - 1].id === ss.last) ss.keyBag.unshift(ss.keyBag.pop());
         }
         pl = ss.keyBag.pop();
+        // never the same key twice in a row (Mixed and Mix quality can hold one key more than once)
+        if (ss.lastKey != null && pl.key === ss.lastKey) { const j = ss.keyBag.findIndex(x => x.key !== ss.lastKey); if (j >= 0) { const alt = ss.keyBag.splice(j, 1)[0]; ss.keyBag.push(pl); pl = alt; } }
       } else {
         const sorted = pool.slice().sort(st.keyOrder === 'fifths' ? (a, b) => ((a.key * 7) % 12) - ((b.key * 7) % 12) || (a.q < b.q ? -1 : 1) : (a, b) => a.key - b.key || (a.q < b.q ? -1 : 1));
         ss.walk = (ss.walk == null ? -1 : ss.walk) + 1; pl = sorted[ss.walk % sorted.length];
       }
-      ss.last = pl.id;
+      ss.last = pl.id; ss.lastKey = pl.key;
       ss.block = { left: (BLOCK[kind] || 3) - 1, pl };
       return pl;
     }
@@ -208,6 +214,14 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       if (this.status !== 'running') return;
       const seg = this.seg, spec = this.specOf(seg), ss = this.segState[this.segIdx];
       if ((ss.replay && !ss.prompts.length) || (!ss.replay && this.budgetDone() && ss.n >= 1)) return this.endSegment();
+      // Sweeps run in three parts: low to high, then high to low, then mixed. A banner marks each switch.
+      if (spec.kind === 'sweep' && !ss.replay && seg.count) {
+        const third = Math.max(1, Math.round(seg.count / 3)), ph = ss.n < third ? 'up' : ss.n < 2 * third ? 'down' : 'mix';
+        if (ss.sweepPhase !== ph) {
+          ss.sweepPhase = ph; this.view.transition = SWEEP_BANNER[ph]; this.emit();
+          this.after(1500, () => { this.view.transition = null; this.newPrompt(); }); return;
+        }
+      }
       let pl, deg, desc = null;
       if (ss.replay) {
         desc = ss.prompts.shift();
@@ -230,9 +244,12 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       } else if (spec.kind === 'build') {
         p.targets = pl.tones.slice(); p.deg = 'M'; p.desc = { u: pl.unit, k: pl.key, q: pl.q, g: 'M' };
       } else if (spec.kind === 'sweep') {
-        p.targets = CT.tonesByDeg(pl, deg); p.phase = 'sweep'; p.dirs = ['up', 'down'];
-        p.expected = CT.sortedUniqueMidi(p.targets); p.dirIdx = 0; p.seqIdx = 0; p.sweepErr = 0; p.sweepT = nowMs(); p.noteMs = [];
-        p.desc = { u: pl.unit, k: pl.key, q: pl.q, g: deg };
+        p.targets = CT.tonesByDeg(pl, deg); p.phase = 'sweep';
+        p.expected = CT.sortedUniqueMidi(p.targets);
+        const dir = desc && desc.dir ? desc.dir : ss.sweepPhase === 'down' ? 'down' : ss.sweepPhase === 'mix' ? pick(['up', 'down']) : 'up';
+        p.dirs = [dir];
+        p.dirIdx = 0; p.seqIdx = 0; p.sweepErr = 0; p.sweepT = nowMs(); p.noteMs = []; this.clockSync(); this.startSweepTimer();
+        p.desc = { u: pl.unit, k: pl.key, q: pl.q, g: deg, dir };
       } else {
         p.targets = CT.tonesByDeg(pl, deg); p.desc = { u: pl.unit, k: pl.key, q: pl.q, g: deg };
         if (spec.mode === 'play') { p.phase = 'play'; this.startPlayPhase(); }
@@ -257,12 +274,11 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       } else if (spec.kind === 'degree') {
         if (spec.mode === 'screen') v.text = 'Find the ' + wp;
         else if (spec.mode === 'play') { v.text = 'Play a ' + w; v.listening = this.inputMode === 'mic'; v.selfGrade = this.inputMode === 'self'; }
-        else v.text = p.phase === 'tap' ? 'Find every ' + w : 'Now play one';
       } else if (spec.kind === 'name') v.text = 'What is this note?';
       else if (spec.kind === 'build') v.text = 'Tap every chord tone';
       else if (spec.kind === 'sweep') {
         v.text = 'Play the ' + wp + (p.dirs[p.dirIdx] === 'up' ? ', low to high' : ', high to low'); v.listening = this.inputMode === 'mic'; v.selfGrade = this.inputMode === 'self';
-        v.seq = p.expected.map(m => CT.noteNameFlat(m)); v.seqIdx = p.seqIdx; v.dir = p.dirs[p.dirIdx];
+        v.seq = this.sweepSeq(p).map(m => CT.noteNameFlat(m)); v.seqIdx = p.seqIdx; v.dir = p.dirs[p.dirIdx];
       }
       v.noteCount = p.targets.length;
       this.emit();
@@ -318,12 +334,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     completeFind() {
       const p = this.prompt, spec = this.specOf(this.seg), ms = Math.round(nowMs() - p.t0);
       const isBuild = spec.kind === 'build';
-      this.rec({ d: isBuild ? 'build' : 'find', g: p.deg, c: p.wrong === 0 ? 1 : 0, ms, e: p.wrong, n: p.targets.length, bo: spec.mode === 'both' ? 1 : undefined });
-      if (spec.mode === 'both') {
-        p.phase = 'play'; p.resolvedFind = true; this.startPlayPhase();
-        this.view.phase = 'play'; this.view.text = 'Now play one'; this.view.listening = this.inputMode === 'mic'; this.view.selfGrade = this.inputMode === 'self';
-        this.emit(); return;
-      }
+      this.rec({ d: isBuild ? 'build' : 'find', g: p.deg, c: p.wrong === 0 ? 1 : 0, ms, e: p.wrong, n: p.targets.length });
       this.resolve(p.wrong === 0, p.wrong === 0 ? 'Clean' : p.wrong + (p.wrong === 1 ? ' miss' : ' misses'), ms);
     }
     answer(deg) {
@@ -362,29 +373,44 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const p = this.prompt; if (!p || p.resolved) return;
       if (p.to) { clearTimeout(p.to); this.timers.delete(p.to); }
       const used = ms == null ? KNOB.playTimeout : ms;
-      this.rec({ d: 'call', g: p.deg, c: ok ? 1 : 0, ms: used, e: (p.wrongNotes || []).length, n: 1, i: self ? 'self' : 'mic', p: (p.wrongNotes || []).length ? p.wrongNotes : undefined, bo: this.specOf(this.seg).mode === 'both' ? 1 : undefined });
+      this.rec({ d: 'call', g: p.deg, c: ok ? 1 : 0, ms: used, e: (p.wrongNotes || []).length, n: 1, i: self ? 'self' : 'mic', p: (p.wrongNotes || []).length ? p.wrongNotes : undefined });
       this.view.revealed = !ok; this.view.found = ok ? [] : p.targets.map(t => t.s + ':' + t.f);
       this.resolve(ok, ok ? (used / 1000).toFixed(1) + ' s' : this.inputMode === 'off' ? 'Not scored' : 'Not heard in time', used);
     }
     // ---- sweeps
+    // One direction per prompt, every note of the degree once, in exact octaves.
+    sweepSeq(p) { return p.dirs[p.dirIdx] === 'up' ? p.expected : p.expected.slice().reverse(); }
+    startSweepTimer() {
+      const p = this.prompt; if (!p) return;
+      if (p.to) { clearTimeout(p.to); this.timers.delete(p.to); }
+      p.to = this.after(KNOB.sweepTimeout, () => { if (this.prompt === p && !p.resolved) { p.timedOut = true; this.finishSweepDir(false); } });
+    }
     sweepNote(n, tPerf) {
-      const p = this.prompt; const dir = p.dirs[p.dirIdx];
-      const seq = dir === 'up' ? p.expected : p.expected.slice().reverse();
+      const p = this.prompt;
+      const seq = this.sweepSeq(p);
       if (tPerf < p.sweepT + 120) return;
-      const want = seq[p.seqIdx], strict = this.settings.strictOctave;
-      const ok = strict ? n.midi === want : mod(n.midi, 12) === mod(want, 12);
+      const want = seq[p.seqIdx];
+      const ok = n.midi === want;
       if (ok) { p.seqIdx++; p.noteMs.push(tPerf); this.view.seqIdx = p.seqIdx; this.view.detected.ok = true; if (p.seqIdx >= seq.length) return this.finishSweepDir(true); }
-      else { if (mod(n.midi, 12) !== mod(seq[Math.max(0, p.seqIdx - 1)], 12) || p.seqIdx === 0) { p.sweepErr++; this.view.detected.ok = false; } }
+      else {
+        // the right note in the wrong octave (or the last one again) doesn't move you on and isn't an error,
+        // so a pitch tracker's octave slip can't sink a sweep. Any other note is an error.
+        this.view.detected.ok = false;
+        if (mod(n.midi, 12) !== mod(want, 12)) p.sweepErr++;
+      }
       this.emit();
     }
     sweepSelf(ok) { this.finishSweepDir(ok, true); }
     finishSweepDir(ok, self) {
-      const p = this.prompt, dir = p.dirs[p.dirIdx], total = p.expected.length;
+      const p = this.prompt, dir = p.dirs[p.dirIdx], total = this.sweepSeq(p).length;
+      if (p.to) { clearTimeout(p.to); this.timers.delete(p.to); p.to = null; }
       const ms = Math.round(nowMs() - p.sweepT);
       this.rec({ d: 'sweep', g: p.deg, c: p.sweepErr === 0 && ok ? 1 : 0, ms: ok ? ms : KNOB.sweepTimeout, e: p.sweepErr + (ok ? 0 : 1), n: total, i: self ? 'self' : 'mic', dir });
       p.dirIdx++;
-      if (p.dirIdx >= p.dirs.length) { this.resolve(ok && p.sweepErr === 0, 'Sweep done', ms); return; }
-      p.seqIdx = 0; p.sweepErr = 0; p.sweepT = nowMs(); p.noteMs = [];
+      p.allOk = (p.allOk !== false) && ok && p.sweepErr === 0;
+      if (!ok) p.dirIdx = p.dirs.length;
+      if (p.dirIdx >= p.dirs.length) { this.resolve(p.allOk, p.allOk ? 'Sweep done' : p.timedOut ? 'Time\'s up' : this.inputMode === 'off' ? 'Not scored' : 'Missed', ms); return; }
+      p.seqIdx = 0; p.sweepErr = 0; p.sweepT = nowMs(); p.noteMs = []; this.startSweepTimer();
       this.clockSync(); this.setView();
     }
     resolve(ok, text, ms) {

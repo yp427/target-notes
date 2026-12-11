@@ -32,9 +32,11 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   function noteName(midiOrPc) { return SHARP[mod(Math.round(midiOrPc), 12)]; }
   function noteNameFlat(midiOrPc) { return FLAT_MAJ[mod(Math.round(midiOrPc), 12)]; }
   function thirdInt(q) { return q === 'minor' ? 3 : 4; }
-  function degLabel(deg, q) { return deg === '3' ? (q === 'minor' ? '♭3' : '3') : deg; }
-  function degWord(deg, q) { return deg === 'R' ? 'root' : deg === '3' ? (q === 'minor' ? 'flat 3rd' : '3rd') : '5th'; }
-  function degWordPlural(deg, q) { return deg === 'R' ? 'roots' : deg === '3' ? (q === 'minor' ? 'flat 3rds' : '3rds') : '5ths'; }
+  // The 7th is an opt-in extra (Open mode only): major 7th on major chords, flat 7th on minor chords
+  function seventhInt(q) { return q === 'minor' ? 10 : 11; }
+  function degLabel(deg, q) { return deg === '3' ? (q === 'minor' ? '♭3' : '3') : deg === '7' ? (q === 'minor' ? '♭7' : '7') : deg; }
+  function degWord(deg, q) { return deg === 'R' ? 'root' : deg === '3' ? (q === 'minor' ? 'flat 3rd' : '3rd') : deg === '7' ? (q === 'minor' ? 'flat 7th' : '7th') : '5th'; }
+  function degWordPlural(deg, q) { return deg === 'R' ? 'roots' : deg === '3' ? (q === 'minor' ? 'flat 3rds' : '3rds') : deg === '7' ? (q === 'minor' ? 'flat 7ths' : '7ths') : '5ths'; }
   function keyLabel(pc, q) { return pcName(pc, q) + (q === 'minor' ? ' minor' : ' major'); }
   function degOf(pc, root, q) {
     const d = mod(pc - root, 12);
@@ -149,7 +151,18 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     }
     return out;
   }
-  function tonesByDeg(p, deg) { return p.tones.filter(t => t.deg === deg); }
+  function tonesByDeg(p, deg) {
+    if (deg !== '7') return p.tones.filter(t => t.deg === deg);
+    // 7ths are not part of a placement's tones; find them inside each shape window
+    const pc = mod(p.key + seventhInt(p.q), 12), seen = new Set(), out = [];
+    (p.parts || [{ lo: p.lo, hi: p.hi }]).forEach(w => {
+      for (let s = 0; s < 6; s++) for (let f = Math.max(p.lo, w.lo); f <= Math.min(p.hi, w.hi); f++) {
+        const midi = OPEN[s] + f;
+        if (mod(midi, 12) === pc && !seen.has(s + ':' + f)) { seen.add(s + ':' + f); out.push({ s, f, deg: '7', midi }); }
+      }
+    });
+    return out;
+  }
   function sortedUniqueMidi(tones) {
     return Array.from(new Set(tones.map(t => t.midi))).sort((x, y) => x - y);
   }
@@ -169,7 +182,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   }
 
   Object.assign(CT, {
-    OPEN, SHAPES, UNITS, unitById, pcName, noteName, noteNameFlat, thirdInt, degLabel, degWord, degWordPlural,
+    OPEN, SHAPES, UNITS, unitById, pcName, noteName, noteNameFlat, thirdInt, seventhInt, degLabel, degWord, degWordPlural,
     keyLabel, degOf, tonesIn, placement, pool, tonesByDeg, sortedUniqueMidi, limitFor, mod, chordTonesInWindow, movePlacement
   });
   if (typeof module !== 'undefined') module.exports = CT;

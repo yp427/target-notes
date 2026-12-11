@@ -27,6 +27,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     minus: '<path d="M6 12h12"/>', plus: '<path d="M6 12h12M12 6v12"/>',
     metro: '<path d="M9 3h6l4 18H5z"/><path d="M12 15l5-8M7.5 15h9"/>',
     sweep: '<path d="M4 18l5-6 4 3 7-9"/><circle cx="4" cy="18" r="1.5" fill="currentColor"/><circle cx="20" cy="6" r="1.5" fill="currentColor"/>',
+    up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
     chev: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>',
     bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
     swap: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>',
@@ -98,7 +99,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const d = s.degs.length === 1 ? s.degs[0] : '3';
       pages.push({ pic: `<div class="coachseq">${s.degs.length === 1 ? glyph(d, q, 72) : `<span class="glseq">${s.degs.map(x => glyph(x, q, 52)).join('')}</span>`}</div><div class="coachstaff">${U.staffCard({ sym: 'A', mark: { deg: d, label: CT.degLabel(d, q) } })}</div>`, line: s.degs.length === 1 ? 'Play a ' + CT.degWord(d, q) + ' in the shape' : 'Play the tone that’s called', sub: 'The mic listens. Show me reveals it and counts as a miss.' });
     } else if (s.kind === 'sweep') {
-      pages.push({ pic: `<div class="coachseq sweep">${['R', '3', '5', 'R', '3', '5'].map((d, i) => glyph(d, q, 34 + i * 3)).join('')}</div>`, line: 'Every note of one degree, low to high, then back down', sub: 'The mic ticks each note off as it hears it.' });
+      pages.push({ pic: `<div class="coachseq sweep">${I('up', 26)}${['R', 'R', 'R'].map((d, i) => glyph(d, q, 34 + i * 8)).join('')}</div>`, line: 'Every note of one degree in the shape, each octave once', sub: 'Low to high first, then high to low, then mixed. Exact octaves only.' });
     } else if (s.kind === 'land') {
       const d = s.plan === 'fixed' ? s.deg : '3';
       pages.push({ pic: `<div class="coachseq">${I('band', 40)}</div>${beatsPic(d, q)}`, line: s.plan === 'fixed' ? 'Land the ' + CT.degWord(d, q) + ' on beat 1' : s.plan === 'live' ? 'Targets appear two beats early. Land them on beat 1' : 'Read the target ahead. Land it on beat 1', sub: 'Follow the chart. Hit the note as it crosses the green line.' });
