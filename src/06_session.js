@@ -514,7 +514,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const landing = loop.landings.find(l => l.bar === b);
       if (landing && !L.jam) {
         const target = L.spec.plan === 'fixed' ? landing.deg : landing.deg;
-        const idealB = t0, offFrac = 0.5 + L.swing / 6, idealA = t0 - spb * (1 - offFrac);
+        const idealB = t0, offFrac = CT.swingFrac(L.swing, spb), idealA = t0 - spb * (1 - offFrac);
         const ev = { t: t0, idealA, deg: target, chord, loopIdx: L.loopIdx, bar: b, state: 'pending', pl: loop.pl, evalAt: t0 + spb * 0.75, mode: st.timing, spb, plan: L.spec.plan, key: loop.pl.key, q: loop.pl.q, revealAt: L.spec.plan === 'live' ? t0 - 2 * spb : -1 };
         ev.pcs = [degPC(chord.root, target, chord)];
         L.events.push(ev);

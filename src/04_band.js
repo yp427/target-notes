@@ -5,6 +5,21 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = arr => arr[Math.floor(Math.random() * arr.length)];
   const chance = p => Math.random() < p;
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 2; // approx N(0,1)
+
+  // ---------------------------------------------------------------- swing
+  // Where the swung eighth falls, as a fraction of the beat. Drummers swing
+  // harder at slow tempos (about 2.6:1 at 100 bpm and below) and flatten
+  // toward even eighths as tempo rises (about 1.9:1 at 200, 1.5:1 at 270).
+  // sw (0..1) scales from straight eighths to that full ratio.
+  function swingFrac(sw, spb) {
+    const bpm = 60 / spb;
+    const full = clamp(0.72 - (bpm - 100) * 0.0007, 0.6, 0.72);
+    return 0.5 + clamp(sw, 0, 1) * (full - 0.5);
+  }
+  // seventh (or sixth) above the root for a quality
+  const sevOf = q => (q.startsWith('maj') || q === 'mmaj7') ? 11 : ((q === '69' || q === 'm6') ? 9 : 10);
 
   // ---------------------------------------------------------------- chords
   const D = { R: 0, b9: 13, '9': 14, '#9': 15, b3: 3, '3': 4, '4': 5, '11': 17, '#11': 18, b5: 6, '5': 7, '#5': 8, b13: 20, '13': 21, '6': 9, b7: 10, '7': 11 };
@@ -177,6 +192,9 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       } else this.wobG = null;
       this.master = master; this.lfo = lfo; this.nodes = [lfo, this.wob];
       this.prevVoicing = null; this.style = st;
+      // jazz feel state lives for the whole tune: sticks or brushes, walking or two-feel, timing drift
+      this.barNo = 0; this.brushes = null; this.walkFeel = null; this.bassPrev = null; this.bassPlanned = null;
+      this.drifts = {}; this.lastCell = -1; this.pendingCrash = false;
       if (st.vinyl && cfg.vinyl) {
         const n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true;
         const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2800; bp.Q.value = 0.4;
@@ -224,14 +242,43 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       f.type = 'highpass'; f.frequency.value = pedal ? 5200 : 7200; this.env(g, t, v * 0.32, 0.001, d); n.connect(f); f.connect(g); g.connect(this.drums);
     }
     ride(t, v) {
-      const c = this.ctx, g = c.createGain(); this.env(g, t, v * 0.22, 0.001, 0.5); g.connect(this.drums);
-      const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 4800; hp.connect(g);
-      [3150, 4380, 5710, 7020].forEach(fr => { const o = c.createOscillator(); o.type = 'square'; o.frequency.value = fr; const og = c.createGain(); og.gain.value = 0.18; o.connect(og); og.connect(hp); o.start(t); o.stop(t + 0.55); });
-      const n = this.noiseSrc(t, 0.15), ng = c.createGain(); ng.gain.value = 0.5; n.connect(ng); ng.connect(hp);
+      // one cymbal: fixed inharmonic partials, a stick ping and a long wash that overlaps the next hit
+      const c = this.ctx, g = c.createGain(), end = t + 1.6;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.2, t + 0.001);
+      g.gain.exponentialRampToValueAtTime(v * 0.055, t + 0.11); g.gain.exponentialRampToValueAtTime(0.0001, end);
+      g.connect(this.drums);
+      const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 5600 - 1400 * v; hp.connect(g);
+      const bp = c.createBiquadFilter(); bp.type = 'peaking'; bp.frequency.value = 7800; bp.gain.value = 3 + 5 * v; bp.connect(hp);
+      [3150, 4380, 5710, 7020, 8270, 9410].forEach((fr, i) => { const o = c.createOscillator(); o.type = 'square'; o.frequency.value = fr; const og = c.createGain(); og.gain.value = i < 4 ? 0.16 : 0.09; o.connect(og); og.connect(bp); o.start(t); o.stop(end); });
+      // stick tip
+      const n = this.noiseSrc(t, 0.04), nf = c.createBiquadFilter(), ng = c.createGain();
+      nf.type = 'bandpass'; nf.frequency.value = 6500 + 2500 * v; nf.Q.value = 1.2;
+      this.env(ng, t, v * 0.16, 0.0005, 0.03); n.connect(nf); nf.connect(ng); ng.connect(this.drums);
+    }
+    crash(t, v) {
+      const c = this.ctx, n = this.noiseSrc(t, 1.6), hp = c.createBiquadFilter(), g = c.createGain();
+      hp.type = 'highpass'; hp.frequency.value = 4200; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.3, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6); n.connect(hp); hp.connect(g); g.connect(this.drums);
+    }
+    jazzKick(t, v) {
+      // small, higher-tuned jazz bass drum, felt more than heard when feathered
+      const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = 'sine';
+      o.frequency.setValueAtTime(105, t); o.frequency.exponentialRampToValueAtTime(62, t + 0.09);
+      this.env(g, t, v, 0.006, 0.38); o.connect(g); g.connect(this.drums); o.start(t); o.stop(t + 0.45);
+      const n = this.noiseSrc(t, 0.03), lp = c.createBiquadFilter(), ng = c.createGain();
+      lp.type = 'lowpass'; lp.frequency.value = 900; this.env(ng, t, v * 0.25, 0.001, 0.025); n.connect(lp); lp.connect(ng); ng.connect(this.drums);
+    }
+    brushSweep(t, dur, v) {
+      // left-hand circle: a swell of filtered noise across the beat
+      const c = this.ctx, n = this.noiseSrc(t, dur + 0.1), f = c.createBiquadFilter(), g = c.createGain();
+      f.type = 'bandpass'; f.Q.value = 0.8; f.frequency.setValueAtTime(2200, t); f.frequency.linearRampToValueAtTime(3400, t + dur * 0.6); f.frequency.linearRampToValueAtTime(2600, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.09, t + dur * 0.55); g.gain.linearRampToValueAtTime(v * 0.03, t + dur);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.08);
+      n.connect(f); f.connect(g); g.connect(this.drums);
     }
     brush(t, v) {
       const c = this.ctx, n = this.noiseSrc(t, 0.4), f = c.createBiquadFilter(), g = c.createGain();
-      f.type = 'bandpass'; f.frequency.value = 3600; f.Q.value = 0.6; this.env(g, t, v * 0.22, 0.05, 0.28); n.connect(f); f.connect(g); g.connect(this.drums);
+      f.type = 'bandpass'; f.frequency.value = 3800; f.Q.value = 0.6; this.env(g, t, v * 0.24, 0.006, 0.16); n.connect(f); f.connect(g); g.connect(this.drums);
     }
     shaker(t, v) {
       const c = this.ctx, n = this.noiseSrc(t, 0.1), f = c.createBiquadFilter(), g = c.createGain();
@@ -253,7 +300,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const c = this.ctx, f = 440 * Math.pow(2, (midi - 69) / 12), o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
       o.type = style === 'funk' ? 'sawtooth' : (style === 'rnb' ? 'sine' : 'triangle'); o.frequency.value = f;
       lp.type = 'lowpass'; lp.frequency.value = style === 'funk' ? 520 : (style === 'jazz' ? 420 : 330);
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.7, t + 0.012);
+      if (style === 'jazz') { lp.frequency.setValueAtTime(380 + 1100 * v, t); lp.frequency.setTargetAtTime(400, t + 0.01, 0.07); lp.Q.value = 1.4; }
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.7, t + (style === 'jazz' ? 0.006 : 0.012));
       g.gain.exponentialRampToValueAtTime(v * 0.38, t + Math.min(dur, 0.4)); g.gain.setTargetAtTime(0.0001, t + dur * 0.92, 0.05);
       o.connect(lp); lp.connect(g); g.connect(this.bass); o.start(t); o.stop(t + dur + 0.4);
       if (style !== 'funk') { const s = c.createOscillator(), sg = c.createGain(); s.type = 'sine'; s.frequency.value = f; sg.gain.value = 0.5; s.connect(sg); sg.connect(g); s.start(t); s.stop(t + dur + 0.4); }
@@ -286,52 +334,29 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     // ---- one bar of backing. info: {t0, spb, chord, next, barIn, last, swing, countIn}
     scheduleBar(info) {
       const st = this.style, spb = info.spb, t0 = info.t0, ch = info.chord, nx = info.next || ch;
-      const sw = info.swing, off = 0.5 + sw / 6;
+      const sw = info.swing, off = swingFrac(sw, spb);
       const T = b => t0 + b * spb;
       const human = () => (Math.random() - 0.5) * 0.012;
       const lofiLag = (st.id === 'lofi') ? 0.018 : (st.id === 'rnb' ? 0.012 : 0);
       const variety = this.cfg.variety;
       const rootM = 36 + mod(ch.root, 12), nextM = 36 + mod(nx.root, 12);
-      if (info.countIn) { for (let b = 0; b < 4; b++) this.click(T(b), b === 0); return; }
+      if (info.countIn) { this.barNo = 0; for (let b = 0; b < 4; b++) this.click(T(b), b === 0); return; }
       if (st.id === 'jazz') {
-        const brush = info.brush;
-        [0, 1, 2, 3].forEach(b => { (brush ? this.brush : this.ride).call(this, T(b) + human(), b % 2 ? 0.8 : 0.65); });
-        [1 + off, 3 + off].forEach(b => { (brush ? this.brush : this.ride).call(this, T(b) + human(), 0.5); });
-        this.hat(T(1), 0.5, false, true); this.hat(T(3), 0.5, false, true);
-        for (let b = 0; b < 4; b++) if (chance(0.35)) this.kick(T(b), 0.16 + (b === 0 ? 0.1 : 0));
-        if (chance(0.3)) this.snare(T(pick([1 + off, 3 + off, 2 + off])) + human(), 0.28, true);
-        if (chance(0.15)) this.rim(T(3 + off), 0.5);
-        // bass
-        const walking = info.walking;
-        if (walking) {
-          const t3 = rootM + ch.third, t5 = rootM + ch.fifth;
-          const seq = [rootM, pick([t3, t5, rootM + 2]), pick([t5, t3, rootM + 12 > 50 ? rootM : rootM + 12]), nextM + pick([-1, 1])];
-          seq.forEach((m, i) => this.bassNote(T(i) + human(), Math.max(34, Math.min(55, m)), spb * 0.92, 0.85, 'jazz'));
-        } else {
-          this.bassNote(T(0) + human(), rootM, spb * 1.8, 0.9, 'jazz');
-          this.bassNote(T(2) + human(), rootM + ch.fifth, spb * 1.7, 0.8, 'jazz');
-        }
-        this.comp(info, [
-          [{ b: 0, d: 1.4 }, { b: 1 + off, d: 0.7 }],
-          [{ b: 0, d: 0.9 }, { b: 2 + off, d: 0.6 }, { b: 3 + off, d: 0.6, next: true }],
-          [{ b: 1 + off, d: 1.6 }, { b: 3 + off, d: 0.7, next: true }],
-          [{ b: 0, d: 3.4 }],
-          [{ b: 0.0, d: 0.5 }, { b: 1 + off, d: 0.5 }, { b: 2 + off, d: 1.2 }]
-        ], 0.0, 0.5);
+        this.jazzBar(info, T);
       } else if (st.id === 'lofi') {
         const lag = lofiLag;
-        this.kick(T(0) + human(), 0.7); if (chance(0.7)) this.kick(T(2 + 0.5 + sw * 0.1) + lag, 0.55); if (chance(0.3)) this.kick(T(3.75), 0.4);
+        this.kick(T(0) + human(), 0.7); if (chance(0.7)) this.kick(T(2 + off) + lag, 0.55); if (chance(0.3)) this.kick(T(3.75), 0.4);
         this.snare(T(1) + lag, 0.55); this.snare(T(3) + lag, 0.6); if (chance(0.3)) this.snare(T(3.75) + lag, 0.25, true);
-        for (let i = 0; i < 8; i++) { const b = i / 2 + (i % 2 ? sw * 0.12 : 0); if (chance(0.88)) this.hat(T(b) + lag + human(), i % 2 ? 0.28 : 0.45, false, false); }
+        for (let i = 0; i < 8; i++) { const b = Math.floor(i / 2) + (i % 2 ? off : 0); if (chance(0.88)) this.hat(T(b) + lag + human(), i % 2 ? 0.28 : 0.45, false, false); }
         if (info.barIn === 0 && chance(0.4)) this.hat(T(3.5) + lag, 0.5, true);
         this.bassNote(T(0) + lag, rootM, spb * 1.9, 0.85, 'lofi');
-        if (chance(0.55)) this.bassNote(T(2.5) + lag, chance(0.5) ? rootM + ch.fifth : rootM + 12, spb * 1.2, 0.7, 'lofi');
+        if (chance(0.55)) this.bassNote(T(2 + off) + lag, chance(0.5) ? rootM + ch.fifth : rootM + 12, spb * 1.2, 0.7, 'lofi');
         if (this.cfg.vinyl) for (let i = 0; i < 4; i++) if (chance(0.5)) this.tick(T(rnd(0, 4)), rnd(0.05, 0.16));
         this.comp(info, [
-          [{ b: 0, d: 2.6 }, { b: 2.5, d: 1.4 }],
+          [{ b: 0, d: 2.6 }, { b: 2 + off, d: 1.4 }],
           [{ b: 0, d: 1.8 }, { b: 2, d: 1.8 }],
           [{ b: 0, d: 3.8 }],
-          [{ b: 0.5, d: 1.5 }, { b: 2 + 0.5, d: 1.3 }, { b: 3.5, d: 0.5, next: true }]
+          [{ b: off, d: 1.5 }, { b: 2 + off, d: 1.3 }, { b: 3 + off, d: 0.5, next: true }]
         ], lofiLag, 0.45, { roll: 0.022 });
       } else if (st.id === 'rnb') {
         this.kick(T(0), 0.78); if (chance(0.5)) this.kick(T(2.75), 0.5);
@@ -360,19 +385,146 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     }
     comp(info, cells, lag, vel, o) {
       // landing / sustained bars get a held chord
+      o = o || {};
       const spb = info.spb; let cell;
       const variety = this.cfg.variety;
       if (info.sustain) cell = [{ b: 0, d: Math.min(3.8, info.chordBarsLeft * 4 - 0.2) }];
       else if (variety === 0) cell = cells[(this.form) % cells.length];
-      else cell = pick(cells);
+      else {
+        let i = Math.floor(Math.random() * cells.length);
+        if (i === this.lastCell && cells.length > 1) i = (i + 1 + Math.floor(Math.random() * (cells.length - 1))) % cells.length;
+        this.lastCell = i; cell = cells[i];
+      }
+      const jit = o.jit != null ? o.jit : 0.02;
       cell.forEach(h => {
         const ch = h.next ? (info.next || info.chord) : info.chord;
-        const t = info.t0 + h.b * spb + lag + (Math.random() - 0.5) * 0.02;
-        this.chordHit(Math.max(info.t0 - 0.2 * spb, t), ch, h.d * spb, vel * (0.85 + Math.random() * 0.3), { roll: o && o.roll, att: h.att });
+        const t = info.t0 + h.b * spb + lag + (o.drift ? o.drift() : 0) + (Math.random() - 0.5) * jit;
+        this.chordHit(Math.max(info.t0 - 0.2 * spb, t), ch, h.d * spb, vel * (h.v || 1) * (0.88 + Math.random() * 0.24), { roll: h.roll != null ? h.roll : o.roll, att: h.att });
       });
+      return cell;
+    }
+    // slow random walk per player, so timing wanders like a person instead of jittering like noise
+    drift(key, sd) {
+      const x = clamp((this.drifts[key] || 0) * 0.8 + gauss() * sd, -0.012, 0.012);
+      this.drifts[key] = x; return x;
+    }
+
+    // ---- jazz: one bar of swing
+    jazzBar(info, T) {
+      const spb = info.spb, bpm = 60 / spb, ch = info.chord;
+      const off = swingFrac(info.swing, spb);           // ride and bass
+      const offC = 0.5 + (off - 0.5) * 0.85;            // comping swings a little lighter
+      const pos = this.barNo % 4, phraseEnd = pos === 3;
+      const dyn = 0.94 + 0.04 * pos;                     // lift toward the end of each 4-bar phrase
+      if (this.brushes == null) this.brushes = chance(bpm < 76 ? 0.4 : 0.15);
+      if (this.cfg.variety === 0) this.walkFeel = !!info.walking;
+      else if (this.walkFeel == null || this.barNo % 8 === 0) {
+        if (this.walkFeel == null) this.walkFeel = chance(0.5);
+        else this.walkFeel = this.walkFeel ? chance(0.85) : chance(0.75);
+      }
+      const br = this.brushes;
+      const rideT = b => T(b) + this.drift('ride', 0.0022) + gauss() * 0.0015;
+      const vary = (v, sd) => clamp(v * dyn * (1 + gauss() * (sd || 0.07)), 0.02, 1);
+
+      // crash after a fill
+      if (this.pendingCrash) { this.pendingCrash = false; if (!br) { this.crash(rideT(0), vary(0.32)); this.jazzKick(T(0), 0.5); } }
+
+      // ride (or brush taps): ding, ding-a, ding, ding-a with 2 and 4 accented
+      const hit = br ? (t, v) => this.brush(t, v) : (t, v) => this.ride(t, v);
+      const rideV = [0.6, 0.8, 0.62, 0.82];
+      for (let b = 0; b < 4; b++) hit(rideT(b), vary(rideV[b]));
+      [1, 3].forEach(b => { if (!chance(0.08)) hit(rideT(b + off), vary(0.4, 0.12)); });
+      [0, 2].forEach(b => { if (chance(0.12)) hit(rideT(b + off), vary(0.33, 0.12)); });
+      if (br) for (let b = 0; b < 4; b += 1) this.brushSweep(T(b) - 0.04, spb * 0.95, vary(b % 2 ? 0.95 : 0.75));
+
+      // hi-hat foot on 2 and 4, feathered bass drum on all four
+      [1, 3].forEach(b => this.hat(T(b) + this.drift('hh', 0.0018), vary(0.48, 0.08), false, true));
+      for (let b = 0; b < 4; b++) this.jazzKick(T(b) + this.drift('kick', 0.002), vary(br ? 0.06 : 0.085, 0.15) + (b === 0 ? 0.015 : 0));
+
+      // comping (Rhodes) sits a touch behind the beat
+      const O = offC;
+      const cell = this.comp(info, [
+        [{ b: 0, d: 0.9, v: 0.85 }, { b: 1 + O, d: 0.45, v: 1.1, roll: 0.004 }],                  // Charleston
+        [{ b: O, d: 0.45, v: 1.05, roll: 0.004 }, { b: 2, d: 1.1, v: 0.85 }],                      // reverse Charleston
+        [{ b: 1 + O, d: 1.5, v: 1.0 }, { b: 3 + O, d: 0.6, v: 1.05, next: true }],
+        [{ b: 0, d: 3.4, v: 0.8 }],
+        [{ b: 1, d: 0.35, v: 0.95, roll: 0.003 }, { b: 2 + O, d: 0.5, v: 1.1, roll: 0.004 }],
+        [{ b: 0, d: 0.9, v: 0.85 }, { b: 2 + O, d: 0.5, v: 1.05 }, { b: 3 + O, d: 0.6, v: 1.0, next: true }],
+        [{ b: 3 + O, d: 0.7, v: 1.05, next: true }],
+        [{ b: O, d: 0.4, v: 1.0, roll: 0.004 }, { b: 1 + O, d: 0.4, v: 0.9, roll: 0.004 }, { b: 3, d: 0.8, v: 0.9 }]
+      ], 0.012, 0.5, { roll: 0.008, jit: 0.008, drift: () => this.drift('keys', 0.003) });
+
+      // snare: quiet chatter on the swung eighths, sometimes answering the comping
+      const snareT = b => T(b) + this.drift('sn', 0.0025) + gauss() * 0.002;
+      const tap = (b, v) => br ? this.brush(snareT(b), v * 1.4) : this.snare(snareT(b), v, v < 0.3);
+      for (let b = 0; b < 4; b++) {
+        if (phraseEnd && b === 3) continue;
+        if (chance(0.14)) tap(b + off, vary(0.13, 0.25));
+        else if (chance(0.05)) tap(b + 1 / 3, vary(0.1, 0.25));
+      }
+      if (!info.sustain && cell && chance(0.3)) {
+        const offs = cell.filter(h => h.b % 1 > 0.1);
+        if (offs.length) tap(pick(offs).b - O + off, vary(0.34, 0.12));
+      }
+      // phrase-end setup figures
+      if (phraseEnd && chance(0.5)) {
+        const f = Math.floor(Math.random() * 4);
+        if (f === 0) { tap(3 + off, vary(0.42)); this.jazzKick(T(3 + off), vary(0.4)); }
+        else if (f === 1) { tap(3, vary(0.18)); tap(3 + 1 / 3, vary(0.26)); tap(3 + 2 / 3, vary(0.36)); }
+        else if (f === 2) { tap(2 + off, vary(0.3)); tap(3 + off, vary(0.42)); }
+        else { this.jazzKick(T(1 + off), vary(0.35)); tap(3 + off, vary(0.38)); }
+        this.pendingCrash = chance(0.45);
+      }
+
+      // bass
+      if (this.walkFeel) this.walkBass(info, T, off); else this.twoFeel(info, T, off);
+      this.barNo++;
+    }
+    bassAt(b, T) { return T(b) - 0.004 + this.drift('bass', 0.002) + gauss() * 0.0015; } // bassist sits slightly on top
+    walkBass(info, T, off) {
+      const spb = info.spb, ch = info.chord, nx = info.next || ch, R = ch.root;
+      const LO = 31, HI = 53;
+      const near = (pc, ref) => { let m = ref - 6 + mod(pc - (ref - 6), 12); while (m < LO) m += 12; while (m > HI) m -= 12; return m; };
+      const prev = this.bassPrev == null ? 40 : this.bassPrev;
+      const newChord = info.barIn === 0, nextNew = (info.chordBarsLeft || 1) <= 1;
+      let n1 = this.bassPlanned;
+      if (n1 == null || (newChord && mod(n1, 12) !== mod(R, 12))) n1 = near(R, prev);
+      const th = R + ch.third, fi = R + ch.fifth, se = R + sevOf(ch.q), two = R + 2, six = R + 9;
+      const shapes = [[th, fi], [two, th], [fi, se], [se, fi], [fi, th], [th, two], [se, six]];
+      const s2 = pick(shapes);
+      const n2 = near(s2[0], n1), n3 = near(s2[1], n2);
+      const tgtPC = nextNew ? nx.root : pick([th, fi, R + 12]);
+      const tgt = near(tgtPC, n3);
+      const appr = [tgt - 1, tgt + 1, tgt + 1, tgt - 1, tgt + 7 > HI ? tgt - 5 : tgt + 7, tgt + 2].filter(m => m >= LO - 2 && m <= HI + 2 && m !== n3);
+      const n4 = pick(appr);
+      const line = [n1, n2, n3, n4];
+      const rake = chance(0.15) ? (chance(0.5) ? 2 : 3) : -1;   // triplet pickup into beat 3 or 4
+      line.forEach((m, i) => {
+        const v = clamp((i === 0 ? 0.86 : 0.8) * (1 + gauss() * 0.06), 0.5, 1);
+        const d = (rake === i + 1) ? 0.6 : (chance(0.12) ? 0.7 : 0.95);
+        this.bassNote(this.bassAt(i, T), m, spb * d, v, 'jazz');
+      });
+      if (rake > 0) this.bassNote(this.bassAt(rake - 1 / 3, T), chance(0.5) ? line[rake] : line[rake - 1], spb * 0.28, 0.42, 'jazz');
+      this.bassPrev = n4; this.bassPlanned = tgt;
+    }
+    twoFeel(info, T, off) {
+      const spb = info.spb, ch = info.chord, nx = info.next || ch, R = ch.root;
+      const LO = 31, HI = 53;
+      const near = (pc, ref) => { let m = ref - 6 + mod(pc - (ref - 6), 12); while (m < LO) m += 12; while (m > HI) m -= 12; return m; };
+      const prev = this.bassPrev == null ? 40 : this.bassPrev;
+      const nextNew = (info.chordBarsLeft || 1) <= 1;
+      const n1 = (info.barIn === 0 || this.bassPlanned == null) ? near(R, prev) : this.bassPlanned;
+      const nextRoot = near(nx.root, n1);
+      const n3 = nextNew && chance(0.5) ? pick([nextRoot - 1, nextRoot + 1, nextRoot + 7 > HI ? nextRoot - 5 : nextRoot + 7]) : near(R + ch.fifth, n1);
+      const pick2 = chance(0.3), pick4 = chance(0.25);
+      this.bassNote(this.bassAt(0, T), n1, spb * (pick2 ? 1 + off - 0.1 : 1.9), 0.88, 'jazz');
+      if (pick2) this.bassNote(this.bassAt(1 + off, T), chance(0.5) ? n3 : n1, spb * (1 - off) * 0.9, 0.5, 'jazz');
+      this.bassNote(this.bassAt(2, T), n3, spb * (pick4 ? 1 + off - 0.1 : 1.9), 0.82, 'jazz');
+      if (pick4) this.bassNote(this.bassAt(3 + off, T), nextNew ? pick([nextRoot - 1, nextRoot + 1]) : n3, spb * (1 - off) * 0.9, 0.5, 'jazz');
+      this.bassPrev = n3; this.bassPlanned = nextNew ? null : near(pick([R + ch.third, R + ch.fifth, R]), n3);
     }
   }
 
-  Object.assign(CT, { QUAL, STYLES, RUNG_NAME, buildLoop, tempoFor, Band, voicing, chordName, RUNG_TEMPO_OFFSET });
+  Object.assign(CT, { swingFrac, QUAL, STYLES, RUNG_NAME, buildLoop, tempoFor, Band, voicing, chordName, RUNG_TEMPO_OFFSET });
   if (typeof module !== 'undefined') module.exports = CT;
 })();
