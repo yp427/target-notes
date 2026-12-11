@@ -262,20 +262,21 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     ride(t, v) {
       // dark ride: lower inharmonic partials, rolled-off top, soft stick, and a faint rivet sizzle in the tail
       const c = this.ctx, g = c.createGain(), end = t + 1.8;
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.17, t + 0.002);
-      g.gain.exponentialRampToValueAtTime(v * 0.05, t + 0.14); g.gain.exponentialRampToValueAtTime(0.0001, end);
+      // rounded attack and a small peak over the body, so the hit blooms instead of pinging
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.085, t + 0.009);
+      g.gain.exponentialRampToValueAtTime(v * 0.032, t + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, end);
       g.connect(this.drums);
-      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4800 + 1600 * v; lp.Q.value = 0.4; lp.connect(g);
-      const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1400; hp.connect(lp);
-      [2160, 2870, 3420, 4110, 4730, 5390].forEach((fr, i) => { const o = c.createOscillator(); o.type = 'square'; o.frequency.value = fr; const og = c.createGain(); og.gain.value = i < 3 ? 0.15 : 0.08; o.connect(og); og.connect(hp); o.start(t); o.stop(end); });
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3900 + 900 * v; lp.Q.value = 0.3; lp.connect(g);
+      const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1100; hp.connect(lp);
+      [1780, 2360, 2810, 3380, 3890, 4430].forEach((fr, i) => { const o = c.createOscillator(); o.type = 'square'; o.frequency.value = fr; const og = c.createGain(); og.gain.value = i < 3 ? 0.15 : 0.08; o.connect(og); og.connect(hp); o.start(t); o.stop(end); });
       // stick
       const n = this.noiseSrc(t, 0.04), nf = c.createBiquadFilter(), ng = c.createGain();
-      nf.type = 'bandpass'; nf.frequency.value = 3800 + 1200 * v; nf.Q.value = 1;
-      this.env(ng, t, v * 0.09, 0.001, 0.03); n.connect(nf); nf.connect(ng); ng.connect(this.drums);
+      nf.type = 'bandpass'; nf.frequency.value = 2600 + 600 * v; nf.Q.value = 0.8;
+      this.env(ng, t, v * 0.035, 0.004, 0.03); n.connect(nf); nf.connect(ng); ng.connect(this.drums);
       // sizzle
       const z = this.noiseSrc(t, 1.4), zf = c.createBiquadFilter(), zg = c.createGain();
-      zf.type = 'bandpass'; zf.frequency.value = 6200; zf.Q.value = 0.8;
-      zg.gain.setValueAtTime(0.0001, t); zg.gain.linearRampToValueAtTime(v * 0.022, t + 0.04); zg.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+      zf.type = 'bandpass'; zf.frequency.value = 5600; zf.Q.value = 0.8;
+      zg.gain.setValueAtTime(0.0001, t); zg.gain.linearRampToValueAtTime(v * 0.016, t + 0.05); zg.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
       z.connect(zf); zf.connect(zg); zg.connect(this.drums);
     }
     crash(t, v) {
@@ -296,15 +297,15 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       // left-hand circle: a swell of filtered noise across the beat
       const c = this.ctx, n = this.noiseSrc(t, dur + 0.1), f = c.createBiquadFilter(), g = c.createGain();
       f.type = 'bandpass'; f.Q.value = 0.8; f.frequency.setValueAtTime(1800, t); f.frequency.linearRampToValueAtTime(2800, t + dur * 0.6); f.frequency.linearRampToValueAtTime(2100, t + dur);
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.018, t + dur * 0.55); g.gain.linearRampToValueAtTime(v * 0.006, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.007, t + dur * 0.55); g.gain.linearRampToValueAtTime(v * 0.0025, t + dur);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.08);
       n.connect(f); f.connect(g); g.connect(this.drums);
-      if (this.roomIn) { const s = c.createGain(); s.gain.value = 0.9; g.connect(s); s.connect(this.roomIn); }
+      if (this.roomIn) { const s = c.createGain(); s.gain.value = 2.2; g.connect(s); s.connect(this.roomIn); }
     }
     brush(t, v) {
       const c = this.ctx, n = this.noiseSrc(t, 0.4), f = c.createBiquadFilter(), g = c.createGain();
-      f.type = 'bandpass'; f.frequency.value = 3000; f.Q.value = 0.6; this.env(g, t, v * 0.042, 0.024, 0.16); n.connect(f); f.connect(g); g.connect(this.drums);
-      if (this.roomIn) { const s = c.createGain(); s.gain.value = 0.9; g.connect(s); s.connect(this.roomIn); }
+      f.type = 'bandpass'; f.frequency.value = 3000; f.Q.value = 0.6; this.env(g, t, v * 0.016, 0.026, 0.16); n.connect(f); f.connect(g); g.connect(this.drums);
+      if (this.roomIn) { const s = c.createGain(); s.gain.value = 2.2; g.connect(s); s.connect(this.roomIn); }
     }
     shaker(t, v) {
       const c = this.ctx, n = this.noiseSrc(t, 0.1), f = c.createBiquadFilter(), g = c.createGain();
