@@ -29,7 +29,14 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     ok(s.tc === '#000000', `${theme}: theme-color is black during splash`);
     const hit = await p.evaluate(() => { const r = document.querySelector('[data-act=pick-path]').getBoundingClientRect(); const el = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return el.closest('#splash') ? 'splash' : 'app'; });
     ok(hit === 'splash', `${theme}: splash covers the landing page`);
-    await p.waitForTimeout(1900); s = await st(p);
+    const rip = await p.evaluate(async () => {
+      const cv = document.querySelector('#splash .spl-mark canvas'); if (!cv) return null;
+      const snap = () => cv.toDataURL(); const a = snap(); await new Promise(r => setTimeout(r, 400));
+      return { moved: snap() !== a, word: !!document.querySelector('#splash .spl-word svg'), frames: window.tnSplash.frames || 0 };
+    });
+    ok(rip && rip.moved && rip.frames > 5, `${theme}: ripple animates the pick (${rip && rip.frames} frames)`);
+    ok(rip && rip.word, `${theme}: wordmark stays a static SVG`);
+    await p.waitForTimeout(1400); s = await st(p);
     ok(s.on, `${theme}: still showing at ${Math.round(s.t)} ms`);
     await p.waitForFunction(() => !document.documentElement.classList.contains('splash'), null, { timeout: 4000 });
     s = await st(p);
