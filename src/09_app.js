@@ -161,7 +161,8 @@
       if (f.plan === 'fixed') h += `<div class="field"><label>Degree</label><div class="chips">${['R', '3', '5'].map(d => chip('free-set', `data-k="deg" data-v="${d}"`, `<span class="dg-${d}">${d}</span>`, f.deg === d)).join('')}</div></div>`;
       h += `<div class="field"><label>Style</label><div class="chips">${Object.values(CT.STYLES).map(s => chip('set', `data-k="style" data-v="${s.id}"`, s.name, st.style === s.id)).join('')}</div></div>`;
       h += `<div class="field"><label>Where to land</label>${seg('set', 'timing', [['beat', 'On beat 1'], ['anticip', 'Just before'], ['either', 'Either']], st.timing)}</div>`;
-      h += range('tempoAdj', 'Tempo adjust', -20, 30, 1, RANGEFMT.tempoAdj);
+      const def = freeDefaultBpm(), bpm = A.free.bpm || def, lo = Math.max(30, def - 100), hi = def + 100;
+      h += `<div class="field"><label>Tempo <span class="small">· default ${def} bpm</span></label><div class="row"><input class="grow" type="range" data-act="free-bpm" min="${lo}" max="${hi}" step="1" value="${Math.min(hi, Math.max(lo, bpm))}"><input class="bpmbox" type="number" inputmode="numeric" data-act="free-bpm-box" min="30" max="320" value="${bpm}"><span class="small">bpm</span></div>${A.free.bpm && A.free.bpm !== def ? `<button class="btn sm ghost" data-act="free-bpm-reset" style="margin-top:6px">Back to ${def}</button>` : ''}</div>`;
       if (f.rung === 1) h += `<div class="field"><label>Loop length</label>${seg('set', 'loopBars', [[2, '2 bars'], [4, '4 bars'], [8, '8 bars']], st.loopBars)}</div>`;
       if (f.rung === 4) h += `<div class="field"><label>Bars per chord</label>${seg('set', 'barsEach', [[1, '1 bar'], [2, '2 bars']], st.barsEach)}</div>`;
     }
@@ -173,6 +174,10 @@
     h += `<div class="sep"></div><button class="btn primary block" data-act="free-start">Start ${f.count} ${f.drill === 'land' ? 'landings' : 'prompts'}</button><div class="sep"></div>`;
     return h;
   }
+  function freeDefaultBpm() {
+    const f = A.free, st = A.settings, unit = f.unit === 'ALL' ? 'C' : f.unit;
+    return CT.tempoFor(st.style, f.rung, CT.tierOf(CT.progressStore.tiers(), unit, f.rung), st.tempoAdj);
+  }
   function freeCfg() {
     const f = A.free, st = A.settings;
     const specs = { find: { kind: 'task', mode: 'screen', tasks: (CT.stepDef(f.task) || CT.stepDef('t3')).tasks, key: f.task }, call: { kind: 'degree', mode: 'play' }, both: { kind: 'degree', mode: 'both' }, name: { kind: 'name', mode: 'screen' }, build: { kind: 'build', mode: 'screen' }, sweep: { kind: 'sweep', mode: 'play' }, land: { kind: 'land', mode: 'play', rung: f.rung, plan: f.plan, deg: f.deg } };
@@ -181,7 +186,7 @@
     if (drill === 'name' || drill === 'build') spec.degs = ['R', '3', '5'];
     const title = (drill === 'find' ? (CT.stepDef(f.task) || CT.stepDef('t3')).title : DRILLS.find(d => d[0] === drill)[1]) + (drill === 'land' ? ' · ' + CT.RUNG_NAME[f.rung] : '');
     const scr = screenDrill(drill), unitId = (!scr && f.unit === 'ALL') ? 'C' : f.unit;
-    return { kind: 'free', title, quality: f.quality, style: st.style, input: scr ? 'self' : st.input, gated: false, segments: [{ unitId, stepKey: null, spec, sec: 36000, count: f.count || 20, role: 'main', title }] };
+    return { kind: 'free', title, quality: f.quality, style: st.style, input: scr ? 'self' : st.input, gated: false, tempo: drill === 'land' ? (f.bpm || freeDefaultBpm()) : undefined, segments: [{ unitId, stepKey: null, spec, sec: 36000, count: f.count || 20, role: 'main', title }] };
   }
   function packetCfg(plan) {
     const st = A.settings;
@@ -263,7 +268,7 @@
       <div class="field"><label>One-chord loop length</label>${seg('set', 'loopBars', [[2, '2 bars'], [4, '4 bars'], [8, '8 bars']], st.loopBars)}</div>
       <div class="field"><label>Four-chord bars per chord</label>${seg('set', 'barsEach', [[1, '1 bar'], [2, '2 bars']], st.barsEach)}</div></div>`;
     h += `<h2>Backing track</h2><div class="card"><div class="field" style="margin-top:0"><label>Style</label><div class="chips">${Object.values(CT.STYLES).map(s => chip('set', `data-k="style" data-v="${s.id}"`, s.name, st.style === s.id)).join('')}</div><div class="small" style="margin-top:6px">${CT.STYLES[st.style].desc}</div></div>
-      ${range('tempoAdj', 'Tempo adjust', -20, 30, 1, RANGEFMT.tempoAdj)}${range('swing', 'Swing', -1, 1, 0.05, RANGEFMT.swing)}
+      ${range('tempoAdj', 'Guided steps: tempo offset from each level', -40, 40, 1, RANGEFMT.tempoAdj)}${range('swing', 'Swing', -1, 1, 0.05, RANGEFMT.swing)}
       ${['drums', 'bass', 'keys'].map(k => `<div class="field"><label>${k[0].toUpperCase() + k.slice(1)}</label><div class="row"><input class="grow" type="range" data-act="range" data-k="levels.${k}" min="0" max="1" step="0.05" value="${st.levels[k]}"><button class="chip${st.mute[k] ? '' : ' on'}" data-act="toggle" data-k="mute.${k}">${st.mute[k] ? 'Muted' : 'On'}</button></div></div>`).join('')}
       ${range('brightness', 'Rhodes brightness', 0, 1, 0.05, RANGEFMT.brightness)}${range('reverb', 'Reverb', 0, 1, 0.05, RANGEFMT.reverb)}
       <div class="field"><label>Chord richness</label>${seg('set', 'richness', [[0, 'Sevenths'], [1, 'Extended'], [2, 'Rich']], st.richness)}</div>
@@ -331,6 +336,7 @@
   // ------------------------------------------------------------------ SESSION UI
   function startSession(cfg, resumeSaved) {
     ensureAudio(); A.result = null;
+    const kind = resumeSaved ? resumeSaved.cfg.kind : cfg.kind; A.returnTab = kind === 'free' ? 'free' : 'practice';
     const env = { ctx: A.ctx, mic: A.mic, band: A.band, getSettings: () => A.settings, onChange: sessChange, onDone: sessDone };
     const s = resumeSaved ? CT.Session.restore(resumeSaved, env) : new CT.Session(cfg, env);
     A.session = s; A.lastSig = ''; A.landSig = ''; A.boardSig = '';
@@ -618,7 +624,7 @@
     cfg.segments.forEach(sg => { if (exact && sg.recorded && sg.recorded.length) sg.prompts = sg.recorded.slice(); else sg.prompts = undefined; delete sg.recorded; });
     if (exact) cfg.title = (cfg.title || '') + ' (replay)';
     cfg.input = A.settings.input === 'self' ? 'self' : cfg.input;
-    A.tab = 'practice'; startSession(cfg);
+    A.tab = cfg.kind === 'free' ? 'free' : 'practice'; startSession(cfg);
   }
   function onClick(e) {
     const el = e.target.closest('[data-act]'); if (!el) {
@@ -651,6 +657,7 @@
       case 'drop-active': CT.activeStore.set(null); render(); break;
       case 'free-set': A.free[d.k] = parseV(d.v); render(); break;
       case 'free-count': A.free.count = +d.v; render(); break;
+      case 'free-bpm-reset': A.free.bpm = null; render(); break;
       case 'free-deg': { const i = A.free.degs.indexOf(d.v); if (i >= 0) { if (A.free.degs.length > 1) A.free.degs.splice(i, 1); } else A.free.degs.push(d.v); render(); break; }
       case 'free-start': startSession(freeCfg()); break;
       case 'log-days': A.logDays = d.v === 'all' ? 'all' : +d.v; render(); break;
@@ -683,21 +690,28 @@
       case 'got': A.session && A.session.selfGrade(true); break;
       case 'miss': A.session && A.session.selfGrade(false); break;
       case 'reveal': A.session && A.session.reveal(); break;
-      case 'res-done': A.result = null; render(); break;
+      case 'res-done': A.result = null; A.tab = A.returnTab || A.tab; render(); break;
       case 'res-redo': { const id = A.result.session.id; A.result = null; redoFrom(id, false); break; }
       case 'res-replay': { const id = A.result.session.id; A.result = null; redoFrom(id, true); break; }
       case 'res-next': { const sc = A.result.session.cfg.segments[0]; A.result = null; if (sc.unitId === 'ALL') startScreen(sc.count || A.settings.promptCount); else startGuitar(sc.count || A.settings.promptCount); break; }
     }
   }
-  function endSession() { A.session = null; wakeLock(false); A.tab = 'practice'; render(); }
+  function endSession() { A.session = null; wakeLock(false); A.tab = A.returnTab || 'practice'; render(); }
   function startOpenMode() {
     const unit = A.free.unit; const u = CT.unitById(unit);
     if (u.shapes.length !== 1) { alert('Open-position practice uses single shapes. Pick C, A, G, E or D in Free practice first.'); return; }
     const cfg = { kind: 'free', title: 'Open position · ' + u.name, quality: A.settings.quality === 'mix' ? 'major' : A.settings.quality, style: A.settings.style, input: A.settings.input, gated: false, open: true, segments: [{ unitId: unit, stepKey: null, spec: { kind: 'degree', mode: 'screen', degs: ['R', '3', '5'] }, sec: 36000, count: A.settings.promptCount, role: 'main', title: 'Open shape · ' + u.name }] };
     startSession(cfg);
   }
+  function setFreeBpm(v, from) {
+    if (!isFinite(v)) return; v = Math.round(Math.max(30, Math.min(320, v))); A.free.bpm = v;
+    const sl = $('[data-act="free-bpm"]'), bx = $('[data-act="free-bpm-box"]');
+    if (sl && from !== 'slider') sl.value = v; if (bx && from !== 'box') bx.value = v;
+  }
   function onInput(e) {
-    const el = e.target; if (el.dataset.act !== 'range') return;
+    const el = e.target;
+    if (el.dataset.act === 'free-bpm') return setFreeBpm(parseFloat(el.value), 'slider');
+    if (el.dataset.act !== 'range') return;
     const v = parseFloat(el.value); setS(el.dataset.k, v);
     const f = fmtFor(el.dataset.k), lab = $('#rv-' + el.dataset.k.replace('.', '-')); if (lab) lab.textContent = f ? f(v) : v;
   }
@@ -708,6 +722,7 @@
   function init() {
     A.settings = CT.settings();
     document.addEventListener('click', onClick); document.addEventListener('input', onInput);
+    document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.act === 'free-bpm-box') { setFreeBpm(parseFloat(e.target.value), 'box'); render(); } });
     document.addEventListener('pointerdown', onPointer, { passive: false });
     document.addEventListener('visibilitychange', () => { if (document.hidden && A.session && A.session.status === 'running') A.session.pause(); });
     window.addEventListener('orientationchange', () => { setTimeout(() => { if (A.session) { A.lastSig = ''; A.session.emit(); } else render(); }, 200); });

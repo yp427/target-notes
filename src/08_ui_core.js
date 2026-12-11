@@ -88,11 +88,11 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   const ST = { top: 66, gap: 11, sym: 34 };
   function staffLines(x0, x1) { let g = ''; for (let i = 0; i < 5; i++) { const y = ST.top + i * ST.gap; g += `<line x1="${x0}" x2="${x1}" y1="${y}" y2="${y}" stroke="#3a4552" stroke-width="1.4"/>`; } return g; }
   function slash(x, dim) { const m = ST.top + 2 * ST.gap; return `<line x1="${x - 6}" y1="${m + 9}" x2="${x + 6}" y2="${m - 9}" stroke="${dim ? '#4a5563' : '#c9d2dc'}" stroke-width="6" stroke-linecap="round"/>`; }
-  function badge(x, mk) {
-    const m = ST.top + 2 * ST.gap, col = mk.hidden ? '#6b7786' : (DEGHEX[mk.deg] || '#e9eef4');
+  function badge(x, mk, r) {
+    r = r || 19; const m = ST.top + 2 * ST.gap, col = mk.hidden ? '#6b7786' : (DEGHEX[mk.deg] || '#e9eef4');
     let g = '';
-    if (mk.res) g += `<circle cx="${x}" cy="${m}" r="25" fill="none" stroke="${mk.res === 'hit' ? '#3ddbb0' : '#ff6b7a'}" stroke-width="4"/>`;
-    g += `<circle cx="${x}" cy="${m}" r="19" fill="${col}"/><text x="${x}" y="${m + 7}" font-size="19" font-weight="800" text-anchor="middle" fill="#0a0c0f">${esc(mk.hidden ? '?' : mk.label)}</text>`;
+    if (mk.res) g += `<circle cx="${x}" cy="${m}" r="${r + 5}" fill="none" stroke="${mk.res === 'hit' ? '#3ddbb0' : '#ff6b7a'}" stroke-width="4"/>`;
+    g += `<circle cx="${x}" cy="${m}" r="${r}" fill="${col}"/><text x="${x}" y="${m + r * 0.36}" font-size="${Math.round(r)}" font-weight="800" text-anchor="middle" fill="#0a0c0f">${esc(mk.hidden ? '?' : mk.label)}</text>`;
     if (mk.answer) g += `<text x="${x}" y="${ST.top + 4 * ST.gap + 34}" font-size="18" font-weight="700" text-anchor="middle" fill="${col}">${esc(mk.answer)}</text>`;
     return g;
   }
@@ -102,12 +102,14 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     let g = staffLines(0, W);
     o.bars.forEach(b => {
       const x = X(b.t);
-      g += `<line x1="${x - 16}" x2="${x - 16}" y1="${ST.top}" y2="${ST.top + 4 * ST.gap}" stroke="#5d6877" stroke-width="2"/>`;
-      if (b.sym) g += `<text x="${x - 8}" y="${ST.sym}" font-size="24" font-weight="700" fill="#e9eef4">${esc(prettyChord(b.sym))}</text>`;
-      if (b.countIn) g += `<text x="${x - 8}" y="${ST.sym}" font-size="16" font-weight="600" fill="#8794a4">count-in</text>`;
-      for (let i = 0; i < 4; i++) { const tb = b.t + i * o.spb; if (!o.marks.some(m => Math.abs(m.t - tb) < o.spb * 0.1)) g += slash(X(tb), b.countIn); }
+      // the bar line sits exactly on beat 1; each beat fills the cell that follows its start
+      g += `<line x1="${x}" x2="${x}" y1="${ST.top - 6}" y2="${ST.top + 4 * ST.gap + 6}" stroke="#8a97a6" stroke-width="2.5"/>`;
+      if (b.sym) g += `<text x="${x + 4}" y="${ST.sym}" font-size="24" font-weight="700" fill="#e9eef4">${esc(prettyChord(b.sym))}</text>`;
+      if (b.countIn) g += `<text x="${x + 4}" y="${ST.sym}" font-size="16" font-weight="600" fill="#8794a4">count-in</text>`;
+      for (let i = 0; i < 4; i++) { const tb = b.t + i * o.spb; if (!o.marks.some(m => Math.abs(m.t - tb) < o.spb * 0.1)) g += slash(X(tb) + B / 2, b.countIn); }
     });
-    o.marks.forEach(m => { g += badge(X(m.t), m); });
+    const r = Math.min(19, B / 2 + 2);
+    o.marks.forEach(m => { g += badge(X(m.t) + B / 2, m, r); });
     return { svg: `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="${SVGNS}">${g}</svg>`, W, x0: 20 };
   }
   function staffCard(o) {
