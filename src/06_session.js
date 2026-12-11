@@ -8,7 +8,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   const uid = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   const BLOCK = { degree: 3, name: 4, build: 2, sweep: 2, land: 2, task: 1 };
   // playTimeout: each play prompt gets 10 s, then it counts as a miss. hitNext: pause after a heard note before the next prompt.
-  const KNOB = { tapFlash: 380, between: 520, hitNext: 320, playTimeout: 10000, sweepTimeout: 14000 };
+  const KNOB = { tapFlash: 380, between: 520, hitNext: 520, playTimeout: 10000, sweepTimeout: 14000 };
 
   function degPC(root, deg, chordOrQ) {
     if (deg === 'R') return mod(root, 12);

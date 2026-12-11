@@ -17,7 +17,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
     const t0 = performance.now(); while (s.view.promptNo === n0 && performance.now() - t0 < 3000) await new Promise(r => setTimeout(r, 20));
     return { adv: Math.round(performance.now() - t0), shown, fb: s.view.feedback && s.view.feedback.ok };
   });
-  ok(r1.adv < 600, 'advance after hit took ' + r1.adv + ' ms'); ok(!!r1.shown, 'note name shown on hit');
+  ok(r1.adv < 800, 'advance after hit took ' + r1.adv + ' ms'); ok(!!r1.shown, 'note name shown on hit');
   // 2) timeout at 10 s counts as a miss
   const r2 = await page.evaluate(async () => {
     const s = A.session, p = s.prompt, logN = CT.log.all().length;
