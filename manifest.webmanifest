@@ -1,6 +1,6 @@
 {
-  "name": "Target Notes",
-  "short_name": "Target Notes",
+  "name": "targetnote",
+  "short_name": "targetnote",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
