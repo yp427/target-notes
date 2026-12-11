@@ -159,9 +159,8 @@
       h += `<div class="field"><label>Targets</label>${seg('free-set', 'plan', [['fixed', 'One degree'], ['announced', 'Shown ahead'], ['live', 'Called live']], f.plan)}</div>`;
       if (f.plan === 'fixed') h += `<div class="field"><label>Degree</label><div class="chips">${['R', '3', '5'].map(d => chip('free-set', `data-k="deg" data-v="${d}"`, `<span class="dg-${d}">${d}</span>`, f.deg === d)).join('')}</div></div>`;
       h += `<div class="field"><label>Style</label><div class="chips">${Object.values(CT.STYLES).map(s => chip('set', `data-k="style" data-v="${s.id}"`, s.name, st.style === s.id)).join('')}</div></div>`;
+      h += `<div class="field"><label>Band</label>${CT.styleUI.summary(st.style, freeBpm())}</div>`;
       h += `<div class="field"><label>Where to land</label>${seg('set', 'timing', [['beat', 'On beat 1'], ['anticip', 'Just before'], ['either', 'Either']], st.timing)}</div>`;
-      const def = freeDefaultBpm(), bpm = A.free.bpm || def, lo = Math.max(30, def - 100), hi = def + 100;
-      h += `<div class="field"><label>Tempo <span class="small">· default ${def} bpm</span></label><div class="row"><input class="grow" type="range" data-act="free-bpm" min="${lo}" max="${hi}" step="1" value="${Math.min(hi, Math.max(lo, bpm))}"><input class="bpmbox" type="number" inputmode="numeric" data-act="free-bpm-box" min="30" max="320" value="${bpm}"><span class="small">bpm</span></div>${A.free.bpm && A.free.bpm !== def ? `<button class="btn sm ghost" data-act="free-bpm-reset" style="margin-top:6px">Back to ${def}</button>` : ''}</div>`;
       if (f.rung === 1) h += `<div class="field"><label>Loop length</label>${seg('set', 'loopBars', [[2, '2 bars'], [4, '4 bars'], [8, '8 bars']], st.loopBars)}</div>`;
       if (f.rung === 4) h += `<div class="field"><label>Bars per chord</label>${seg('set', 'barsEach', [[1, '1 bar'], [2, '2 bars']], st.barsEach)}</div>`;
     }
@@ -172,10 +171,12 @@
     h += `<div class="sep"></div><button class="btn primary block" data-act="free-start">Start ${f.count} ${f.drill === 'land' ? 'landings' : 'prompts'}</button><div class="sep"></div>`;
     return h;
   }
-  function freeDefaultBpm() {
+  function freeDefaultBpm(style) {
     const f = A.free, st = A.settings, unit = f.unit === 'ALL' ? 'C' : f.unit;
-    return CT.tempoFor(st.style, f.rung, CT.tierOf(CT.progressStore.tiers(), unit, f.rung), st.tempoAdj);
+    return CT.tempoFor(style || st.style, f.rung, CT.tierOf(CT.progressStore.tiers(), unit, f.rung), st.tempoAdj);
   }
+  // Free landing tempo: the style's saved tempo, or the level default
+  const freeBpm = style => CT.styleOpts(style || A.settings.style).bpm || freeDefaultBpm(style);
   function freeCfg() {
     const f = A.free, st = A.settings;
     const specs = { find: { kind: 'task', mode: 'screen', tasks: (CT.stepDef(f.task) || CT.stepDef('t3')).tasks, key: f.task }, call: { kind: 'degree', mode: 'play' }, both: { kind: 'degree', mode: 'both' }, name: { kind: 'name', mode: 'screen' }, build: { kind: 'build', mode: 'screen' }, sweep: { kind: 'sweep', mode: 'play' }, land: { kind: 'land', mode: 'play', rung: f.rung, plan: f.plan, deg: f.deg } };
@@ -184,7 +185,7 @@
     if (drill === 'name' || drill === 'build') spec.degs = ['R', '3', '5'];
     const title = (drill === 'find' ? (CT.stepDef(f.task) || CT.stepDef('t3')).title : DRILLS.find(d => d[0] === drill)[1]) + (drill === 'land' ? ' · ' + CT.RUNG_NAME[f.rung] : '');
     const scr = screenDrill(drill), unitId = (!scr && f.unit === 'ALL') ? 'C' : f.unit;
-    return { kind: 'free', title, quality: f.quality, style: st.style, input: scr ? 'self' : 'mic', gated: false, tempo: drill === 'land' ? (f.bpm || freeDefaultBpm()) : undefined, segments: [{ unitId, stepKey: null, spec, sec: 36000, count: f.count || 20, role: 'main', title }] };
+    return { kind: 'free', title, quality: f.quality, style: st.style, input: scr ? 'self' : 'mic', gated: false, tempo: drill === 'land' ? freeBpm() : undefined, segments: [{ unitId, stepKey: null, spec, sec: 36000, count: f.count || 20, role: 'main', title }] };
   }
   function packetCfg(plan) {
     const st = A.settings;
@@ -266,8 +267,9 @@
       <div class="field"><label>One-chord loop length</label>${seg('set', 'loopBars', [[2, '2 bars'], [4, '4 bars'], [8, '8 bars']], st.loopBars)}</div>
       <div class="field"><label>Four-chord bars per chord</label>${seg('set', 'barsEach', [[1, '1 bar'], [2, '2 bars']], st.barsEach)}</div></div>`;
     h += `<h2>Backing track</h2><div class="card"><div class="field" style="margin-top:0"><label>Style</label><div class="chips">${Object.values(CT.STYLES).map(s => chip('set', `data-k="style" data-v="${s.id}"`, s.name, st.style === s.id)).join('')}</div><div class="small" style="margin-top:6px">${CT.STYLES[st.style].desc}</div></div>
+      <div class="field"><label>Feel and instruments</label>${CT.styleUI.summary(st.style)}</div>
       ${range('tempoAdj', 'Guided steps: tempo offset from each level', -40, 40, 1, RANGEFMT.tempoAdj)}${range('swing', 'Swing', -1, 1, 0.05, RANGEFMT.swing)}
-      ${['drums', 'bass', 'keys'].map(k => `<div class="field"><label>${k[0].toUpperCase() + k.slice(1)}</label><div class="row"><input class="grow" type="range" data-act="range" data-k="levels.${k}" min="0" max="1" step="0.05" value="${st.levels[k]}"><button class="chip${st.mute[k] ? '' : ' on'}" data-act="toggle" data-k="mute.${k}">${st.mute[k] ? 'Muted' : 'On'}</button></div></div>`).join('')}
+      ${['drums', 'bass', 'keys'].map(k => `<div class="field"><label>${k === 'keys' ? 'Comping' : k[0].toUpperCase() + k.slice(1)} level</label><input type="range" data-act="range" data-k="levels.${k}" min="0" max="1" step="0.05" value="${st.levels[k]}"></div>`).join('')}
       ${range('brightness', 'Rhodes brightness', 0, 1, 0.05, RANGEFMT.brightness)}${range('reverb', 'Reverb', 0, 1, 0.05, RANGEFMT.reverb)}
       <div class="field"><label>Chord richness</label>${seg('set', 'richness', [[0, 'Sevenths'], [1, 'Extended'], [2, 'Rich']], st.richness)}</div>
       <div class="field"><label>Variety</label>${seg('set', 'variety', [['auto', 'Auto'], [0, 'Fixed'], [1, 'Some'], [2, 'Lots']], st.variety)}</div>${sw('vinyl', 'Vinyl crackle in lo-fi')}
@@ -281,6 +283,7 @@
   // ------------------------------------------------------------------ SHEETS
   function sheetHTML() {
     const sh = A.sheet; if (!sh) return '';
+    if (sh.type === 'style') return CT.styleUI.html(sh, styleAPI);
     const st = A.settings, prog = CT.progressStore.get();
     if (sh.type === 'step') {
       const K = CT.kit, I = K.I;
@@ -470,7 +473,7 @@
     else if (v.transition) ov = `<div class="ov"><div class="big-n" style="font-size:26px">${esc(v.transition)}</div></div>`;
     const stepKey = seg.stepKey || (spec.key && CT.stepDef(spec.key) ? spec.key : null);
     const toast = v.notice && v.status !== 'paused' ? `<div class="toast">${I(v.micOff ? 'micoff' : 'help', 18)}<span>${esc(v.notice)}</span></div>` : '';
-    root.innerHTML = `<div class="sess"><div class="shead"><button class="iconbtn" data-act="s-pause" aria-label="Pause">${I('pause', 18)}</button><div class="prog" id="prog">${progHTML(v, s)}</div><div id="timer">${timerText(v, s)}</div>${stepKey ? `<button class="iconbtn" data-act="s-help" data-k="${stepKey}" aria-label="How it works">${I('help', 18)}</button>` : ''}</div>${toast}
+    root.innerHTML = `<div class="sess"><div class="shead"><button class="iconbtn" data-act="s-pause" aria-label="Pause">${I('pause', 18)}</button><div class="prog" id="prog">${progHTML(v, s)}</div><div id="timer">${timerText(v, s)}</div>${land ? `<button class="iconbtn gearbtn" data-act="style-opts" aria-label="Band options">${CT.styleUI.IC.gear}</button>` : ''}${stepKey ? `<button class="iconbtn" data-act="s-help" data-k="${stepKey}" aria-label="How it works">${I('help', 18)}</button>` : ''}</div>${toast}
       <div class="lcol"><div class="prompt">${land ? '' : chordChips}${goal}${v.phase === 'play' && spec.mode === 'both' ? `<div class="small">Now play one</div>` : ''}</div>${land && !wide ? '' : `<div class="ctl-slot">${ctl}</div>`}</div>
       <div class="rcol"><div class="boardwrap" id="boardbox">${boardHTML(v, s)}</div>${land && !wide ? `<div class="controls">${ctl}</div>` : ''}</div>${ov}</div>`;
     if (land) { A.landSig = ''; A.staffSig = ''; updateLand(); }
@@ -628,7 +631,7 @@
   function demoBand() {
     ensureAudio(); if (A.demo) { clearInterval(A.demo.timer); A.band.close(); A.demo = null; return; }
     const st = A.settings; A.band.open({ style: st.style, levels: st.levels, mute: st.mute, brightness: st.brightness, reverb: st.reverb, vinyl: st.vinyl, keysGain: 1, variety: 2 });
-    const sess = {}, tempo = CT.tempoFor(st.style, 3, 2, st.tempoAdj), spb = 60 / tempo; let t = A.ctx.currentTime + 0.2, bar = 0, loop = null, bi = 0;
+    const sess = {}, tempo = (A.sheet && A.sheet.type === 'style' && A.sheet.where === 'free') ? freeBpm() : CT.tempoFor(st.style, 3, 2, st.tempoAdj), spb = 60 / tempo; let t = A.ctx.currentTime + 0.2, bar = 0, loop = null, bi = 0;
     const tick = () => {
       while (t < A.ctx.currentTime + 0.5) {
         if (!loop || bi >= loop.bars) { loop = CT.buildLoop({ rung: 3, quality: 'major', key: Math.floor(Math.random() * 12), richness: st.richness, variety: 2, sess }); bi = 0; loop.chords.forEach((c, i) => { c.startBar = loop.chords.slice(0, i).reduce((a, x) => a + x.bars, 0); }); }
@@ -638,8 +641,8 @@
         t += 4 * spb; bi++;
       }
     };
-    A.demo = { timer: setInterval(tick, 50) }; tick();
-    setTimeout(() => { if (A.demo) demoBand(); }, 24000);
+    const demo = A.demo = { timer: setInterval(tick, 50) }; tick();
+    setTimeout(() => { if (A.demo === demo) { demoBand(); if (A.sheet && A.sheet.type === 'style') renderSheet(); } }, 24000);
   }
 
   // ------------------------------------------------------------------ events
@@ -678,7 +681,8 @@
       const hit = e.target.closest && e.target.closest('.hit'); return;
     }
     const act = el.dataset.act, d = el.dataset;
-    if (act === 'bg') { if (e.target === el) { A.sheet = null; renderSheet(); } return; }
+    if (act === 'bg') { if (e.target === el) closeSheet(); return; }
+    if (act.startsWith('so-') && CT.styleUI.click(act, el, styleAPI)) return;
     switch (act) {
       case 'tab': A.tab = d.v; render(); break;
       case 'set': { const v = parseV(d.v); setS(d.k, v); if (d.k === 'micSens' && A.mic) A.mic.refreshGate(); if (d.k === 'quality' || d.k === 'input' || d.k === 'style') { render(); } else render(); break; }
@@ -687,7 +691,8 @@
       case 'toggle': setS(d.k, !getS(d.k)); if (A.sheet) renderSheet(); render(); break;
       case 'unit': A.unitSel = d.u; render(); break;
       case 'open-step': showSheet({ type: 'step', u: d.u, k: d.k, count: A.settings.promptCount }); break;
-      case 'close-sheet': A.sheet = null; renderSheet(); break;
+      case 'close-sheet': closeSheet(); break;
+      case 'style-opts': openStyleOpts(); break;
       case 'start-guitar': startGuitar(A.settings.promptCount); break;
       case 'start-screen': { const fs = CT.screenFrontier(CT.progressStore.get()); withCoach(fs && fs.stepKey, () => startScreen(A.settings.promptCount)); break; }
       case 'step-count': A.sheet.count = +d.v; renderSheet(); break;
@@ -709,7 +714,6 @@
       case 'drop-active': CT.activeStore.set(null); render(); break;
       case 'free-set': A.free[d.k] = parseV(d.v); render(); break;
       case 'free-count': A.free.count = +d.v; render(); break;
-      case 'free-bpm-reset': A.free.bpm = null; render(); break;
       case 'free-deg': { const i = A.free.degs.indexOf(d.v); if (i >= 0) { if (A.free.degs.length > 1) A.free.degs.splice(i, 1); } else A.free.degs.push(d.v); render(); break; }
       case 'free-start': startSession(freeCfg()); break;
       case 'log-days': A.logDays = d.v === 'all' ? 'all' : +d.v; render(); break;
@@ -755,14 +759,32 @@
     const cfg = { kind: 'free', title: 'Open position · ' + u.name, quality: A.settings.quality === 'mix' ? 'major' : A.settings.quality, style: A.settings.style, input: 'self', gated: false, open: true, segments: [{ unitId: unit, stepKey: null, spec: { kind: 'degree', mode: 'screen', degs: ['R', '3', '5'] }, sec: 36000, count: A.settings.promptCount, role: 'main', title: 'Open shape · ' + u.name }] };
     startSession(cfg);
   }
-  function setFreeBpm(v, from) {
-    if (!isFinite(v)) return; v = Math.round(Math.max(30, Math.min(320, v))); A.free.bpm = v;
-    const sl = $('[data-act="free-bpm"]'), bx = $('[data-act="free-bpm-box"]');
-    if (sl && from !== 'slider') sl.value = v; if (bx && from !== 'box') bx.value = v;
+  // ------------------------------------------------------------------ band options pop-up
+  const styleAPI = {
+    sheet: () => A.sheet,
+    redraw: () => { renderSheet(); if (!A.session) render(); },
+    setStyle: id => setS('style', id),
+    defaultBpm: id => freeDefaultBpm(id),
+    tempoChanged: () => { },
+    demoOn: () => !!A.demo,
+    demo: on => { if (!!A.demo !== on) demoBand(); },
+    warmGuitar: () => { ensureAudio(); CT.loadGuitar(A.ctx).catch(() => { }); }
+  };
+  function openStyleOpts() {
+    const s = A.session;
+    if (s) {
+      // the band picks up the changes when the session resumes; the paused screen stays underneath
+      if (s.status === 'running') s.pause();
+      showSheet({ type: 'style', where: 'session', style: s.cfg.style });
+    } else showSheet({ type: 'style', where: A.tab === 'free' && A.free.drill === 'land' ? 'free' : 'settings', style: A.settings.style });
+  }
+  function closeSheet() {
+    if (A.sheet && A.sheet.type === 'style' && A.demo) demoBand();
+    A.sheet = null; renderSheet(); if (!A.session) render();
   }
   function onInput(e) {
     const el = e.target;
-    if (el.dataset.act === 'free-bpm') return setFreeBpm(parseFloat(el.value), 'slider');
+    if (CT.styleUI.input(el, styleAPI)) return;
     if (el.dataset.act !== 'range') return;
     const v = parseFloat(el.value); setS(el.dataset.k, v);
     const f = fmtFor(el.dataset.k), lab = $('#rv-' + el.dataset.k.replace('.', '-')); if (lab) lab.textContent = f ? f(v) : v;
@@ -774,13 +796,15 @@
   function init() {
     A.settings = CT.settings();
     document.addEventListener('click', onClick); document.addEventListener('input', onInput);
-    document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.act === 'free-bpm-box') { setFreeBpm(parseFloat(e.target.value), 'box'); render(); } });
+    document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.act) CT.styleUI.change(e.target, styleAPI); });
     document.addEventListener('pointerdown', onPointer, { passive: false });
     document.addEventListener('visibilitychange', () => { if (document.hidden && A.session && A.session.status === 'running') A.session.pause(); });
     window.addEventListener('orientationchange', () => { setTimeout(() => { if (A.session) { A.lastSig = ''; A.session.emit(); } else render(); }, 200); });
     window.addEventListener('resize', () => { if (A.session) { A.lastSig = ''; A.landSig = ''; A.boardSig = ''; A.session.emit(); } });
     window.addEventListener('pagehide', () => CT.log.flush());
     render();
+    // download the comping guitar samples right away so guitar is ready the moment it is picked
+    setTimeout(() => { if (CT.loadGuitar) CT.loadGuitar().catch(() => { }); }, 300);
     try { if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { }
   }
   A.render = render; A.endSession = endSession; A.startSession = startSession; A.freeCfg = freeCfg; A.packetCfg = packetCfg; A.ensureAudio = ensureAudio; A.startScreen = startScreen; A.startGuitar = startGuitar;
