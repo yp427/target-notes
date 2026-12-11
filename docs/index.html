@@ -1053,11 +1053,11 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       // comping guitar: hollow-body archtop, neck pickup, tone rolled off (voiced from Yash's reference:
       // energy sits at 80 to 320 Hz, about -27 dB by 1 kHz, -35 dB by 3 kHz). Same level control (and mic
       // ducking) as the keys, no tremolo, and a generous reverb send so it sits back in the mix.
-      const GT = { jazz: 3600, lofi: 3000, rnb: 3800, funk: 5000 }[cfg.style] || 3600;
+      const GT = { jazz: 2600, lofi: 2300, rnb: 2800, funk: 4200 }[cfg.style] || 2600;
       const ghp = c.createBiquadFilter(); ghp.type = 'highpass'; ghp.frequency.value = 60; ghp.Q.value = 0.5;
       const glp = c.createBiquadFilter(); glp.type = 'lowpass'; glp.frequency.value = GT * (0.75 + 0.4 * cfg.brightness); glp.Q.value = 0.5;
       const body = c.createBiquadFilter(); body.type = 'peaking'; body.frequency.value = 180; body.Q.value = 0.9; body.gain.value = 2;
-      this.gtrIn = c.createGain(); this.gtrIn.connect(ghp); ghp.connect(body); body.connect(glp); glp.connect(keysLevel);
+      this.gtrIn = c.createGain(); this.gtrDry = keysLevel; this.gtrIn.connect(ghp); ghp.connect(body); body.connect(glp); glp.connect(keysLevel);
       const gs = c.createGain(); gs.gain.value = 1.3; glp.connect(gs); gs.connect(conv);
       const dr = c.createGain(); dr.gain.value = 0.12; this.drums.connect(dr); dr.connect(conv);
       this.roomIn = null;
@@ -1082,10 +1082,10 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       // jazz feel state lives for the whole tune: sticks or brushes, walking or two-feel, timing drift
       this.barNo = 0; this.brushes = null; this.walkFeel = null; this.sprinkled = false; this.bassPrev = null; this.bassPlanned = null;
       this.drifts = {}; this.lastCell = -1; this.pendingCrash = false;
-      this.feelBar = 0; this.drumBar = 0; this.funkKicks = null; this.motif = null; this.motifLeft = 0; this.prevShell = null; this.compCell = null; this.opts = this.readOpts();
+      this.feelBar = 0; this.drumBar = 0; this.funkKicks = null; this.motif = null; this.motifLeft = 0; this.prevShell = null; this.gPlay = 0; this.gRest = 0; this.compCell = null; this.opts = this.readOpts();
       // render the guitar's notes ahead of time, a few per tick, so the first chords don't stall the scheduler
       if (this.opts.comp === 'guitar' && typeof setTimeout !== 'undefined' && !(typeof OfflineAudioContext !== 'undefined' && c instanceof OfflineAudioContext)) {
-        let m = 40; const warm = () => { if (m <= 68) { this.gtrBuf(m++); setTimeout(warm, 20); } }; setTimeout(warm, 0);
+        let m = this.style.id === 'funk' ? 52 : 40; const top = m + 28; const warm = () => { if (m <= top) { this.gtrBuf(m++); setTimeout(warm, 20); } }; setTimeout(warm, 0);
       }
       if (st.vinyl && cfg.vinyl) {
         const n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true;
@@ -1256,6 +1256,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       });
       this.prevShell = best;
       const v = best.slice();
+      if (this.style.id === 'funk') for (let i = 0; i < v.length; i++) v[i] += 12;   // funk sits an octave up
       if (dur > 0.6 && chance(0.35)) {
         const top = v[2] + mod((R + (chance(0.5) ? chord.fifth : 14)) - v[2], 12);
         if (top - v[2] >= 2 && top <= 67) v.push(top);
@@ -1265,13 +1266,21 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     strum(t, notes, dur, vel, o) {
       // fingers or a soft pick: the root first, the upper notes a breath later and a little softer
       const roll = clamp((o.roll != null ? o.roll : 0.009) * 1.2, 0.004, 0.016);
+      this.pickScrape(Math.max(this.ctx.currentTime, t - 0.004), vel, roll * notes.length);
       notes.forEach((m, i) => this.guitarNote(t + i * roll + (Math.random() - 0.5) * 0.003, m, dur, vel * (i === 0 ? 0.62 : 0.8 + Math.random() * 0.2), o.att));
+    }
+    pickScrape(t, vel, span) {
+      // the pick dragging across the wound strings: a short, falling band of noise ahead of the notes
+      const c = this.ctx, n = this.noiseSrc(t, 0.08), f = c.createBiquadFilter(), g = c.createGain(), len = Math.max(0.025, span + 0.02);
+      f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(4200 + 800 * Math.random(), t); f.frequency.exponentialRampToValueAtTime(2200, t + len);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vel * 0.06, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.03);
+      n.connect(f); f.connect(g); g.connect(this.gtrDry);
     }
     guitarNote(t, midi, dur, vel, att) {
       const c = this.ctx, src = c.createBufferSource(), g = c.createGain(), end = t + Math.max(0.1, dur);
       src.buffer = this.gtrBuf(midi);
       // a rounded attack, a little quicker when played harder; held notes ring until the next chord
-      const pk = vel * 0.58, a = att ? clamp(att, 0.012, 0.04) : 0.022 - 0.01 * clamp(vel, 0, 1);
+      const pk = vel * 0.7, a = att ? clamp(att, 0.012, 0.04) : 0.022 - 0.01 * clamp(vel, 0, 1);
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + a);
       g.gain.setTargetAtTime(0.0001, end, dur < 0.4 ? 0.035 : 0.09);
       src.connect(g); g.connect(this.gtrIn); src.start(t); src.stop(end + 0.6);
@@ -1284,14 +1293,14 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const c = this.ctx, sr = c.sampleRate, f0 = 440 * Math.pow(2, (midi - 69) / 12), len = Math.floor(sr * 2.8);
       const buf = c.createBuffer(1, len, sr), d = buf.getChannelData(0);
       // partial levels: measured for the first ten; above that a slow roll-off with the body's 1.4 to 2.8 kHz lift
-      const A = [0, -7, -22, -25, -30, -35, -39, -43, -46, -50], Bq = 0.00008, tau1 = 2.6 - (midi - 40) * 0.035;
+      const A = [0, -7, -22, -25, -30, -35, -39, -43, -46, -50], Bq = 0.00008, tau1 = 1.5 - (midi - 40) * 0.02;
       for (let h = 11; h <= 40; h++) A.push(-50 - (h - 10) * 0.6);
       const P = [];
       A.forEach((db0, i) => {
         const h = i + 1, fh = f0 * h * Math.sqrt(1 + Bq * h * h); if (fh > 4800) return;
         const db = db0 + (fh > 1400 && fh < 2800 ? 12 : fh >= 2800 ? 8 : 0);
         const w = 2 * Math.PI * fh / sr, ph = Math.random() * 6.283, a = Math.pow(10, db / 20);
-        const tau = tau1 / (1 + 0.55 * i), k = Math.exp(-1 / (sr * tau));
+        const tau = tau1 / (1 + 1.1 * i), k = Math.exp(-1 / (sr * tau));
         // the upper partials start brighter and settle within about 80 ms (the pluck)
         const b = i >= 2 ? a * 2.2 : 0, kb = Math.exp(-1 / (sr * 0.08));
         P.push({ c: Math.cos(w), s: Math.sin(w), re: Math.cos(ph), im: Math.sin(ph), a, k, b, kb });
@@ -1458,7 +1467,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const variety = this.cfg.variety;
       if (info.sustain) cell = [{ b: 0, d: Math.min(3.8, info.chordBarsLeft * 4 - 0.2) }];
       else if (variety === 0) cell = cells[(this.form) % cells.length];
-      else if (this.opts && this.opts.comp === 'guitar') cell = this.motifCell(cells);
+      else if (this.opts && this.opts.comp === 'guitar') cell = this.guitarCell(cells);
       else {
         let i = Math.floor(Math.random() * cells.length);
         if (i === this.lastCell && cells.length > 1) i = (i + 1 + Math.floor(Math.random() * (cells.length - 1))) % cells.length;
@@ -1475,7 +1484,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         });
         // diminished passing chord a half step under the next root, on beat 4 before a change
         const nx = info.next;
-        if (this.style.id === 'jazz' && nx && nx.root !== info.chord.root && (info.chordBarsLeft || 1) <= 1 && chance(0.3)) {
+        if (this.style.id === 'jazz' && hits.length && nx && nx.root !== info.chord.root && (info.chordBarsLeft || 1) <= 1 && chance(0.3)) {
           hits = hits.filter(h => h.b < 3 && !h.next);
           if (hits.length) hits[hits.length - 1].d = Math.min(hits[hits.length - 1].d, 3 - hits[hits.length - 1].b - 0.05);
           hits.push({ b: 3, d: 0.95, v: 0.95, dim: mod(nx.root - 1, 12) });
@@ -1492,6 +1501,23 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     }
     // guitar comping states a rhythm and comes back to it: a motif holds for a 2 or 4 bar phrase,
     // with an occasional one-bar answer (another cell) before it returns, then a new motif
+    // guitar phrasing: play a short phrase (1 to 3 bars), then lay out for a bar or two with at most a
+    // single chord, so there is air between ideas. Busy cells are thinned to two or three hits.
+    guitarCell(cells) {
+      if (this.gRest > 0) {
+        this.gRest--;
+        if (!chance(0.3)) return [];
+        const h = cells[this.motif || 0][0]; return [Object.assign({}, h, { v: (h.v || 1) * 0.85, next: false })];
+      }
+      if (!(this.gPlay > 0)) { this.gPlay = pick([1, 1, 2, 2, 3]); this.motifLeft = 0; }
+      const cell = this.motifCell(cells);
+      if (--this.gPlay <= 0) this.gRest = pick([1, 1, 1, 2]);
+      if (cell.length <= 1) return cell;
+      if (cell.length === 2) return chance(0.3) ? [cell[0]] : cell;
+      const keep = [cell[0]].concat(cell.slice(1).filter(() => chance(0.5)));
+      if (keep.length < 2) keep.push(cell[1 + Math.floor(Math.random() * (cell.length - 1))]);
+      return keep.sort((a, b) => a.b - b.b).slice(0, chance(0.7) ? 2 : 3);
+    }
     motifCell(cells) {
       const n = cells.length;
       if (this.motif == null || this.motif >= n || this.motifLeft <= 0) {
