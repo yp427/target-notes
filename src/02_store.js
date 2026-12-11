@@ -101,7 +101,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     logFlush();
     return JSON.stringify({
       app: 'target-notes', version: 1, exported: new Date().toISOString(),
-      settings: get('settings', {}), log: logAll(), sessions: sessions(), progress: progress(), tiers: tiers()
+      settings: get('settings', {}), log: logAll(), sessions: sessions(), progress: progress(), tiers: tiers(), styleOpts: get('styleOpts', {})
     });
   }
   function importAll(text) {
@@ -109,6 +109,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     if (!o || (o.app !== 'target-notes' && o.app !== 'chord-tones')) throw new Error('Not a Target Notes export');
     set('settings', o.settings || {}); logReplace(o.log || []); set('sessions', o.sessions || []);
     set('progress', o.progress || {}); set('tiers', o.tiers || {});
+    if (o.styleOpts && CT.setAllStyleOpts) CT.setAllStyleOpts(o.styleOpts);
   }
   function exportCSV() {
     const rows = logAll();

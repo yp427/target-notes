@@ -173,6 +173,33 @@ select{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
 .boardwrap .staffwrap svg{max-width:none;max-height:none;width:auto;height:auto}
 .boardwrap svg.staffcard{width:100%;max-width:440px;height:auto}
 .bpmbox{width:76px;min-height:40px;padding:0 8px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-size:16px;font-weight:700;text-align:center}
+/* band options pop-up */
+.so .so-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}.so .so-head h3{flex:1;margin:0}
+.so svg,.so-sum svg,.gearbtn svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.so svg .f,.so-sum svg .f{fill:currentColor}
+.so .iconbtn svg{width:22px;height:22px}.so .iconbtn.on{background:var(--accd);color:var(--acc);border-color:#1c5a4a}
+.so-styles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:6px}
+.so-st{position:relative;padding:10px 4px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);color:var(--dim);font-size:13px;font-weight:700}
+.so-st.on{background:var(--accd);color:var(--acc);border-color:#1c5a4a}
+.so-st i{position:absolute;top:5px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--R)}
+.so-lab{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim2);margin:14px 2px 6px}
+.so-tiles{display:grid;gap:8px}.so-tiles.c3{grid-template-columns:repeat(3,1fr)}.so-tiles.c4{grid-template-columns:repeat(4,1fr)}
+.so-tiles.dim{opacity:.4}
+.so-tile{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px 8px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);color:var(--dim);font-size:12px;font-weight:700}
+.so-tile svg{width:32px;height:32px}
+.so-tile.on{background:var(--accd);color:var(--acc);border-color:#1c5a4a}
+.so-tile.x svg{opacity:.45}.so-tile.x span{text-decoration:line-through}
+.so-tempo{display:flex;align-items:center;gap:8px}
+.so-tempo .iconbtn{font-size:22px;font-weight:700}
+.so-bpm{width:84px;text-align:center;font-size:28px;font-weight:800;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:4px 0;color:var(--text)}
+.so-reset{margin-left:auto;display:flex;align-items:center;gap:4px;padding:6px 10px;border-radius:999px;background:#3a2f12;color:var(--R);font-weight:700;font-size:13px}
+.so-reset svg{width:16px;height:16px}.so-reset.hide{visibility:hidden}
+.so-tempo+input[type=range]{margin-top:10px}
+.so-restore{margin-top:18px}.so-restore svg{width:18px;height:18px}
+.so-sum{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);color:var(--text)}
+.so-sum b{font-size:22px}.so-sum .so-ics{display:flex;gap:6px;flex:1;color:var(--acc)}.so-sum .so-ics svg{width:26px;height:26px}
+.so-sum .so-gear svg{width:24px;height:24px;color:var(--dim)}
+.gearbtn{margin-left:auto}.gearbtn svg{width:22px;height:22px}
 
 [hidden]{display:none!important}
 #sessroot{position:absolute;inset:0;z-index:5}
@@ -461,7 +488,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     logFlush();
     return JSON.stringify({
       app: 'target-notes', version: 1, exported: new Date().toISOString(),
-      settings: get('settings', {}), log: logAll(), sessions: sessions(), progress: progress(), tiers: tiers()
+      settings: get('settings', {}), log: logAll(), sessions: sessions(), progress: progress(), tiers: tiers(), styleOpts: get('styleOpts', {})
     });
   }
   function importAll(text) {
@@ -469,6 +496,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     if (!o || (o.app !== 'target-notes' && o.app !== 'chord-tones')) throw new Error('Not a Target Notes export');
     set('settings', o.settings || {}); logReplace(o.log || []); set('sessions', o.sessions || []);
     set('progress', o.progress || {}); set('tiers', o.tiers || {});
+    if (o.styleOpts && CT.setAllStyleOpts) CT.setAllStyleOpts(o.styleOpts);
   }
   function exportCSV() {
     const rows = logAll();
@@ -843,6 +871,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     }
     // cfg: {style, levels:{drums,bass,keys}, mute:{...}, brightness, reverb, vinyl, keysGain (mic duck 0..1)}
     open(cfg) {
+      // instruments are switched per style now (CT.styleOpts), so the old global mutes no longer apply
+      cfg = Object.assign({}, cfg, { mute: { drums: false, bass: false, keys: false } });
       const c = this.ctx; this.cfg = cfg; const st = STYLES[cfg.style];
       if (!this.noiseBuf) this.noiseBuf = this.makeNoise();
       if (!this.ir) this.ir = this.makeIR(2.4, 2.8);
@@ -859,6 +889,12 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       this.keysIn = c.createGain(); this.keysIn.connect(lp); lp.connect(trem); trem.connect(keysLevel);
       const conv = c.createConvolver(); conv.buffer = this.ir; const wet = c.createGain(); wet.gain.value = st.wet * (cfg.reverb / 0.35);
       trem.connect(conv); conv.connect(wet); wet.connect(master);
+      // comping guitar: its own tone, no tremolo, same level control (and mic ducking) as the keys
+      const GT = { jazz: 2000, lofi: 1700, rnb: 2600, funk: 4200 }[cfg.style] || 2600;
+      const ghp = c.createBiquadFilter(); ghp.type = 'highpass'; ghp.frequency.value = cfg.style === 'funk' ? 160 : 100;
+      const glp = c.createBiquadFilter(); glp.type = 'lowpass'; glp.frequency.value = GT * (0.6 + 0.8 * cfg.brightness); glp.Q.value = 0.4;
+      this.gtrIn = c.createGain(); this.gtrIn.connect(ghp); ghp.connect(glp); glp.connect(keysLevel);
+      const gs = c.createGain(); gs.gain.value = 0.8; glp.connect(gs); gs.connect(conv);
       const dr = c.createGain(); dr.gain.value = 0.12; this.drums.connect(dr); dr.connect(conv);
       this.roomIn = null;
       if (st.room) {
@@ -882,6 +918,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       // jazz feel state lives for the whole tune: sticks or brushes, walking or two-feel, timing drift
       this.barNo = 0; this.brushes = null; this.walkFeel = null; this.sprinkled = false; this.bassPrev = null; this.bassPlanned = null;
       this.drifts = {}; this.lastCell = -1; this.pendingCrash = false;
+      this.feelBar = 0; this.drumBar = 0; this.funkKicks = null; this.compCell = null; this.opts = this.readOpts();
       if (st.vinyl && cfg.vinyl) {
         const n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true;
         const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2800; bp.Q.value = 0.4;
@@ -1032,61 +1069,175 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       o = o || {};
       const notes = voicing(chord, this.prevVoicing, this.cfg.variety === 0 ? this.form : null);
       this.prevVoicing = notes;
+      if (this.opts && this.opts.comp === 'guitar') return this.strum(t, notes, dur, vel, o);
       const roll = o.roll != null ? o.roll : 0.011;
       notes.forEach((m, i) => this.rhodes(t + i * roll + (Math.random() - 0.5) * 0.004, m, dur, vel * (0.88 + Math.random() * 0.24), o.att));
     }
 
+    // ---- comping guitar: plucked-string (Karplus-Strong) samples, rendered once per pitch and cached
+    strum(t, notes, dur, vel, o) {
+      const roll = clamp((o.roll || 0.011) * 1.4, 0.008, 0.035);
+      const up = chance(this.style.id === 'funk' ? 0.45 : 0.15);
+      const seq = up ? notes.slice().reverse() : notes;
+      seq.forEach((m, i) => this.guitarNote(t + i * roll + (Math.random() - 0.5) * 0.003, m, dur, vel * (0.85 + Math.random() * 0.25) * (up && i > 1 ? 0.75 : 1)));
+    }
+    guitarNote(t, midi, dur, vel) {
+      const c = this.ctx, src = c.createBufferSource(), g = c.createGain(), end = t + Math.max(0.08, dur);
+      src.buffer = this.pluckBuf(midi);
+      g.gain.setValueAtTime(vel * 2.0, t); g.gain.setTargetAtTime(0.0001, end, 0.04);
+      src.connect(g); g.connect(this.gtrIn); src.start(t); src.stop(end + 0.3);
+    }
+    pluckBuf(midi) {
+      this.plucks = this.plucks || {};
+      if (this.plucks[midi]) return this.plucks[midi];
+      const c = this.ctx, sr = c.sampleRate, f = 440 * Math.pow(2, (midi - 69) / 12), len = Math.floor(sr * 1.8);
+      const buf = c.createBuffer(1, len, sr), y = buf.getChannelData(0);
+      const P = sr / f - 0.5, n = Math.floor(P), fr = P - n;
+      // soft pick: one period of smoothed noise
+      let lp = 0; for (let i = 0; i <= n + 2 && i < len; i++) { lp = lp * 0.55 + (Math.random() * 2 - 1) * 0.45; y[i] = lp; }
+      const rho = Math.pow(0.001, 1 / (f * 2.2));
+      for (let i = n + 3; i < len; i++) {
+        const a = 0.5 * (y[i - n] + y[i - n - 1]), b = 0.5 * (y[i - n - 1] + y[i - n - 2]);
+        y[i] = rho * ((1 - fr) * a + fr * b);
+      }
+      let pk = 0; for (let i = 0; i < len; i++) pk = Math.max(pk, Math.abs(y[i]));
+      const k = pk > 0 ? 0.5 / pk : 1; for (let i = 0; i < len; i++) y[i] *= k;
+      return (this.plucks[midi] = buf);
+    }
     // ---- one bar of backing. info: {t0, spb, chord, next, barIn, last, swing, countIn}
+    // The style's options (feel, instruments, cymbal, comping) are read every bar, so a change made
+    // while the band plays is heard within about half a second.
     scheduleBar(info) {
-      const st = this.style, spb = info.spb, t0 = info.t0, ch = info.chord, nx = info.next || ch;
-      const sw = info.swing, off = swingFrac(sw, spb);
-      const T = b => t0 + b * spb;
-      const human = () => (Math.random() - 0.5) * 0.012;
-      const lofiLag = (st.id === 'lofi') ? 0.018 : (st.id === 'rnb' ? 0.012 : 0);
-      const variety = this.cfg.variety;
-      const rootM = 36 + mod(ch.root, 12), nextM = 36 + mod(nx.root, 12);
-      if (info.countIn) { this.barNo = 0; for (let b = 0; b < 4; b++) this.click(T(b), b === 0); return; }
-      if (st.id === 'jazz') {
-        this.jazzBar(info, T);
-      } else if (st.id === 'lofi') {
-        const lag = lofiLag;
-        this.kick(T(0) + human(), 0.7); if (chance(0.7)) this.kick(T(2 + off) + lag, 0.55); if (chance(0.3)) this.kick(T(3.75), 0.4);
-        this.snare(T(1) + lag, 0.55); this.snare(T(3) + lag, 0.6); if (chance(0.3)) this.snare(T(3.75) + lag, 0.25, true);
+      const st = this.style, T = b => info.t0 + b * info.spb;
+      if (info.countIn) { this.barNo = 0; this.feelBar = 0; this.drumBar = 0; for (let b = 0; b < 4; b++) this.click(T(b), b === 0); return; }
+      const o = this.opts = this.readOpts();
+      if (st.id === 'jazz') this.jazzSetup(info);
+      this.compCell = o.comp !== 'none' ? this.compPart(info) : null;
+      if (o.drums) this.inFeel(info, o.feel, d => this.drumPart(d, o));
+      if (o.bass) this.bassPart(info, o.feel);
+      if (st.id === 'lofi' && this.cfg.vinyl) for (let i = 0; i < 4; i++) if (chance(0.5)) this.tick(T(rnd(0, 4)), rnd(0.05, 0.16));
+      this.feelBar++; this.barNo++;
+    }
+    readOpts() {
+      const o = CT.styleOpts ? CT.styleOpts(this.style.id) : null;
+      return o || { feel: 'four', drums: true, bass: true, comp: 'keys', cymbal: null };
+    }
+    // Run a groove part in the chosen feel. four: as written. half: the pattern stretched over two
+    // bars, so the backbeat lands on 3. double: the pattern twice per bar, as if at twice the tempo.
+    inFeel(info, feel, fn) {
+      const spb = info.spb;
+      if (feel === 'double') { fn(Object.assign({}, info, { spb: spb / 2 })); fn(Object.assign({}, info, { spb: spb / 2, t0: info.t0 + 2 * spb, barIn: 1, half2: true })); }
+      else if (feel === 'half') { if (this.feelBar % 2 === 0) fn(Object.assign({}, info, { spb: spb * 2 })); }
+      else fn(info);
+    }
+    drumPart(d, o) {
+      const id = this.style.id, cy = o.cymbal;
+      if (id === 'jazz') this.jazzDrums(d, cy);
+      else if (id === 'lofi') this.lofiDrums(d, cy);
+      else if (id === 'rnb') this.rnbDrums(d, cy);
+      else this.funkDrums(d, cy);
+      this.drumBar++;
+    }
+    lofiDrums(d, cy) {
+      const spb = d.spb, T = b => d.t0 + b * spb, off = swingFrac(d.swing, spb), lag = 0.018, human = () => (Math.random() - 0.5) * 0.012;
+      this.kick(T(0) + human(), 0.7); if (chance(0.7)) this.kick(T(2 + off) + lag, 0.55); if (chance(0.3)) this.kick(T(3.75), 0.4);
+      this.snare(T(1) + lag, 0.55); this.snare(T(3) + lag, 0.6); if (chance(0.3)) this.snare(T(3.75) + lag, 0.25, true);
+      if (cy === 'hat') {
         for (let i = 0; i < 8; i++) { const b = Math.floor(i / 2) + (i % 2 ? off : 0); if (chance(0.88)) this.hat(T(b) + lag + human(), i % 2 ? 0.28 : 0.45, false, false); }
-        if (info.barIn === 0 && chance(0.4)) this.hat(T(3.5) + lag, 0.5, true);
+        if (d.barIn === 0 && chance(0.4)) this.hat(T(3.5) + lag, 0.5, true);
+      } else if (cy === 'ride') {
+        for (let b = 0; b < 4; b++) this.ride(T(b) + lag + human(), b % 2 ? 0.5 : 0.42);
+        [1, 3].forEach(b => { if (chance(0.8)) this.ride(T(b + off) + lag + human(), 0.3); });
+      }
+    }
+    rnbDrums(d, cy) {
+      const spb = d.spb, T = b => d.t0 + b * spb, human = () => (Math.random() - 0.5) * 0.012;
+      this.kick(T(0), 0.78); if (chance(0.5)) this.kick(T(2.75), 0.5);
+      this.snap(T(2) + 0.012, 0.5); if (chance(0.3)) this.snap(T(1) + 0.012, 0.22);
+      if (cy === 'shaker') { for (let i = 0; i < 8; i++) if (chance(0.7)) this.shaker(T(i / 2) + human(), i % 2 ? 0.3 : 0.5); }
+      else if (cy === 'hat') { for (let i = 0; i < 8; i++) if (chance(0.85)) this.hat(T(i / 2) + 0.01 + human(), i % 2 ? 0.2 : 0.32, false, false); }
+      else if (cy === 'ride') { for (let b = 0; b < 4; b++) this.ride(T(b) + 0.01 + human(), b % 2 ? 0.42 : 0.36); }
+      if (chance(0.25)) this.rim(T(3.5), 0.4);
+    }
+    funkDrums(d, cy) {
+      const spb = d.spb, T = b => d.t0 + b * spb, sw = d.swing, human = () => (Math.random() - 0.5) * 0.012;
+      const s16 = n => T(n / 4 + ((n % 2) ? sw * 0.04 : 0));
+      const kicks = this.funkKicks = pick([[0, 7, 10], [0, 3, 10], [0, 6, 10, 13], [0, 3, 7, 10]]);
+      if (cy === 'hat') for (let n = 0; n < 16; n++) { const accent = n % 4 === 0 ? 0.55 : (n % 2 === 0 ? 0.4 : 0.22); if (chance(0.93)) this.hat(s16(n) + human(), accent, n === 14 && chance(0.35)); }
+      else if (cy === 'ride') for (let n = 0; n < 16; n += 2) this.ride(s16(n) + human(), n % 4 === 0 ? 0.5 : 0.36);
+      kicks.forEach(n => this.kick(s16(n), 0.85));
+      this.snare(s16(4), 0.85); this.snare(s16(12), 0.9);
+      [6, 9, 14, 15].forEach(n => { if (chance(0.3)) this.snare(s16(n), 0.22, true); });
+    }
+
+    // ---- comping, at the written bar length in every feel so the chords change in the right place
+    compPart(info) {
+      const id = this.style.id, spb = info.spb, off = swingFrac(info.swing, spb);
+      if (id === 'jazz') {
+        const O = 0.5 + (off - 0.5) * 0.85;   // comping swings a little lighter than the ride, and sits a touch behind
+        return this.comp(info, [
+          [{ b: 0, d: 0.9, v: 0.85 }, { b: 1 + O, d: 0.45, v: 1.0, roll: 0.004 }],                  // Charleston
+          [{ b: O, d: 0.45, v: 1.05, roll: 0.004 }, { b: 2, d: 1.1, v: 0.85 }],                      // reverse Charleston
+          [{ b: 1 + O, d: 1.5, v: 1.0 }, { b: 3 + O, d: 0.6, v: 1.05, next: true }],
+          [{ b: 0, d: 3.4, v: 0.8 }],
+          [{ b: 1, d: 0.35, v: 0.95, roll: 0.003 }, { b: 2 + O, d: 0.5, v: 1.0, roll: 0.004 }],
+          [{ b: 0, d: 0.9, v: 0.85 }, { b: 2 + O, d: 0.5, v: 1.05 }, { b: 3 + O, d: 0.6, v: 1.0, next: true }],
+          [{ b: 3 + O, d: 0.7, v: 1.05, next: true }],
+          [{ b: O, d: 0.4, v: 1.0, roll: 0.004 }, { b: 1 + O, d: 0.4, v: 0.9, roll: 0.004 }, { b: 3, d: 0.8, v: 0.9 }]
+        ], 0.014, 0.36, { roll: 0.009, jit: 0.008, drift: () => this.drift('keys', 0.003) });
+      }
+      if (id === 'lofi') return this.comp(info, [
+        [{ b: 0, d: 2.6 }, { b: 2 + off, d: 1.4 }],
+        [{ b: 0, d: 1.8 }, { b: 2, d: 1.8 }],
+        [{ b: 0, d: 3.8 }],
+        [{ b: off, d: 1.5 }, { b: 2 + off, d: 1.3 }, { b: 3 + off, d: 0.5, next: true }]
+      ], 0.018, 0.34, { roll: 0.022 });
+      if (id === 'rnb') return this.comp(info, [
+        [{ b: 0, d: 3.9, att: 0.07 }],
+        [{ b: 0, d: 2.2, att: 0.05 }, { b: 2.5, d: 1.5 }],
+        [{ b: 0, d: 3.9, att: 0.09 }, { b: 3.5, d: 0.5, next: true }]
+      ], 0.01, 0.33, { roll: 0.03 });
+      const pats = [[0, 3, 6, 10], [3, 6, 11, 14], [0, 2, 7, 10, 12], [2, 5, 9, 13], [0, 7, 10]];
+      return this.comp(info, pats.map(p => p.map(n => ({ b: n / 4, d: 0.2 }))), 0, 0.4, { roll: 0.008 });
+    }
+
+    // ---- bass. Jazz: walking or two-feel in four, two-feel in half time, walking eighths in double time.
+    bassPart(info, feel) {
+      const id = this.style.id, spb = info.spb;
+      if (id === 'jazz') {
+        const Tof = d => b => d.t0 + b * d.spb;
+        if (feel === 'double') {
+          const a = Object.assign({}, info, { spb: spb / 2, chordBarsLeft: 2 }), b = Object.assign({}, info, { spb: spb / 2, t0: info.t0 + 2 * spb, barIn: 1 });
+          this.walkBass(a, Tof(a), swingFrac(info.swing, a.spb)); this.walkBass(b, Tof(b), swingFrac(info.swing, b.spb));
+        } else {
+          const off = swingFrac(info.swing, spb);
+          if (feel === 'four' && this.walkNow) this.walkBass(info, Tof(info), off); else this.twoFeel(info, Tof(info), off);
+        }
+        return;
+      }
+      if (feel === 'half') return this.halfBass(info);
+      this.inFeel(info, feel, d => this.styleBass(d));
+    }
+    styleBass(d) {
+      const id = this.style.id, spb = d.spb, T = b => d.t0 + b * spb, ch = d.chord, rootM = 36 + mod(ch.root, 12), off = swingFrac(d.swing, spb);
+      if (id === 'lofi') {
+        const lag = 0.018;
         this.bassNote(T(0) + lag, rootM, spb * 1.9, 0.85, 'lofi');
         if (chance(0.55)) this.bassNote(T(2 + off) + lag, chance(0.5) ? rootM + ch.fifth : rootM + 12, spb * 1.2, 0.7, 'lofi');
-        if (this.cfg.vinyl) for (let i = 0; i < 4; i++) if (chance(0.5)) this.tick(T(rnd(0, 4)), rnd(0.05, 0.16));
-        this.comp(info, [
-          [{ b: 0, d: 2.6 }, { b: 2 + off, d: 1.4 }],
-          [{ b: 0, d: 1.8 }, { b: 2, d: 1.8 }],
-          [{ b: 0, d: 3.8 }],
-          [{ b: off, d: 1.5 }, { b: 2 + off, d: 1.3 }, { b: 3 + off, d: 0.5, next: true }]
-        ], lofiLag, 0.34, { roll: 0.022 });
-      } else if (st.id === 'rnb') {
-        this.kick(T(0), 0.78); if (chance(0.5)) this.kick(T(2.75), 0.5);
-        this.snap(T(2) + 0.012, 0.5); if (chance(0.3)) this.snap(T(1) + 0.012, 0.22);
-        for (let i = 0; i < 8; i++) if (chance(0.7)) this.shaker(T(i / 2) + human(), i % 2 ? 0.3 : 0.5);
-        if (chance(0.25)) this.rim(T(3.5), 0.4);
+      } else if (id === 'rnb') {
         this.bassNote(T(0), rootM, spb * 2.9, 0.95, 'rnb'); if (chance(0.45)) this.bassNote(T(3), rootM + (chance(0.5) ? 12 : ch.fifth), spb * 0.9, 0.7, 'rnb');
-        this.comp(info, [
-          [{ b: 0, d: 3.9, att: 0.07 }],
-          [{ b: 0, d: 2.2, att: 0.05 }, { b: 2.5, d: 1.5 }],
-          [{ b: 0, d: 3.9, att: 0.09 }, { b: 3.5, d: 0.5, next: true }]
-        ], 0.01, 0.33, { roll: 0.03 });
-      } else { // funk
-        const s16 = n => T(n / 4 + ((n % 2) ? sw * 0.04 : 0));
-        const kicks = pick([[0, 7, 10], [0, 3, 10], [0, 6, 10, 13], [0, 3, 7, 10]]);
-        for (let n = 0; n < 16; n++) { const accent = n % 4 === 0 ? 0.55 : (n % 2 === 0 ? 0.4 : 0.22); if (chance(0.93)) this.hat(s16(n) + human(), accent, n === 14 && chance(0.35)); }
-        kicks.forEach(n => this.kick(s16(n), 0.85));
-        this.snare(s16(4), 0.85); this.snare(s16(12), 0.9);
-        [6, 9, 14, 15].forEach(n => { if (chance(0.3)) this.snare(s16(n), 0.22, true); });
+      } else {
+        const s16 = n => T(n / 4 + ((n % 2) ? d.swing * 0.04 : 0));
+        const kicks = (this.opts.drums && this.opts.feel === 'four' && this.funkKicks) || pick([[0, 7, 10], [0, 3, 10], [0, 6, 10, 13], [0, 3, 7, 10]]);
         kicks.forEach((n, i) => this.bassNote(s16(n), (i === kicks.length - 1 && chance(0.4)) ? rootM + 12 : (chance(0.2) ? rootM + ch.fifth : rootM), spb * 0.22, 0.9, 'funk'));
         if (chance(0.5)) this.bassNote(s16(15), rootM + 10 > 50 ? rootM : rootM + 10, spb * 0.2, 0.6, 'funk');
-        const pats = [[0, 3, 6, 10], [3, 6, 11, 14], [0, 2, 7, 10, 12], [2, 5, 9, 13], [0, 7, 10]];
-        const cells = pats.map(p => p.map(n => ({ b: n / 4, d: 0.2 })));
-        this.comp(info, cells, 0, 0.4, { roll: 0.008 });
       }
+    }
+    halfBass(info) {
+      // one long root per bar with a pickup now and then, under the stretched groove
+      const id = this.style.id, spb = info.spb, T = b => info.t0 + b * spb, ch = info.chord, rootM = 36 + mod(ch.root, 12), lag = id === 'lofi' ? 0.018 : 0;
+      this.bassNote(T(0) + lag, rootM, spb * (id === 'funk' ? 1.2 : 2.8), 0.9, id);
+      if (chance(0.5)) this.bassNote(T(3.5) + lag, chance(0.5) ? rootM + ch.fifth : rootM + 12, spb * 0.45, 0.6, id);
     }
     comp(info, cells, lag, vel, o) {
       // landing / sustained bars get a held chord
@@ -1114,50 +1265,43 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       this.drifts[key] = x; return x;
     }
 
-    // ---- jazz: one bar of swing
-    jazzBar(info, T) {
-      const spb = info.spb, bpm = 60 / spb, ch = info.chord;
-      const off = swingFrac(info.swing, spb);           // ride and bass
-      const offC = 0.5 + (off - 0.5) * 0.85;            // comping swings a little lighter
-      const pos = this.barNo % 4, phraseEnd = pos === 3;
-      const dyn = 0.94 + 0.04 * pos;                     // lift toward the end of each 4-bar phrase
+    // ---- jazz: per-bar decisions shared by the drummer and the bassist
+    jazzSetup(info) {
+      const bpm = 60 / info.spb, cy = this.opts.cymbal;
       if (this.brushes == null) this.brushes = chance(bpm < 76 ? 0.4 : 0.15);
+      this.br = cy === 'brushes' ? true : (cy === 'ride' || cy === 'hat24') ? false : this.brushes;
       // one bass feel for the whole play, with an occasional single bar of the other (never two in a row)
       if (this.walkFeel == null) this.walkFeel = this.cfg.variety === 0 ? !!info.walking : chance(0.5);
       const sprinkle = this.barNo > 0 && !this.sprinkled && chance(this.cfg.variety === 0 ? 0.05 : 0.08);
       this.sprinkled = sprinkle;
-      const walkNow = sprinkle ? !this.walkFeel : this.walkFeel; this.walkNow = walkNow;
-      const br = this.brushes;
+      this.walkNow = sprinkle ? !this.walkFeel : this.walkFeel;
+    }
+    // ---- jazz drums, one bar of the (possibly stretched or doubled) groove
+    jazzDrums(d, cy) {
+      const spb = d.spb, T = b => d.t0 + b * spb;
+      const off = swingFrac(d.swing, spb);
+      const pos = this.drumBar % 4, phraseEnd = pos === 3;
+      const dyn = 0.94 + 0.04 * pos;                     // lift toward the end of each 4-bar phrase
+      const br = this.br, hat24 = cy === 'hat24';
       const rideT = b => T(b) + this.drift('ride', 0.0022) + gauss() * 0.0015;
       const vary = (v, sd) => clamp(v * dyn * (1 + gauss() * (sd || 0.07)), 0.02, 1);
 
       // crash after a fill
       if (this.pendingCrash) { this.pendingCrash = false; if (!br) { this.crash(rideT(0), vary(0.32)); this.jazzKick(T(0), 0.5); } }
 
-      // ride (or brush taps): ding, ding-a, ding, ding-a with 2 and 4 accented
-      const hit = br ? (t, v) => this.brush(t, v) : (t, v) => this.ride(t, v);
-      const rideV = [0.6, 0.8, 0.62, 0.82];
-      for (let b = 0; b < 4; b++) hit(rideT(b), vary(rideV[b]));
-      [1, 3].forEach(b => { if (!chance(0.08)) hit(rideT(b + off), vary(0.4, 0.12)); });
-      [0, 2].forEach(b => { if (chance(0.12)) hit(rideT(b + off), vary(0.33, 0.12)); });
-      if (br) for (let b = 0; b < 4; b += 1) this.brushSweep(T(b) - 0.04, spb * 0.95, vary(b % 2 ? 0.95 : 0.75));
+      // ride (or brush taps): ding, ding-a, ding, ding-a with 2 and 4 accented. Hat 2 & 4 leaves the ride out.
+      if (!hat24) {
+        const hit = br ? (t, v) => this.brush(t, v) : (t, v) => this.ride(t, v);
+        const rideV = [0.6, 0.8, 0.62, 0.82];
+        for (let b = 0; b < 4; b++) hit(rideT(b), vary(rideV[b]));
+        [1, 3].forEach(b => { if (!chance(0.08)) hit(rideT(b + off), vary(0.4, 0.12)); });
+        [0, 2].forEach(b => { if (chance(0.12)) hit(rideT(b + off), vary(0.33, 0.12)); });
+        if (br) for (let b = 0; b < 4; b += 1) this.brushSweep(T(b) - 0.04, spb * 0.95, vary(b % 2 ? 0.95 : 0.75));
+      }
 
-      // hi-hat foot on 2 and 4, feathered bass drum on all four
-      [1, 3].forEach(b => this.hat(T(b) + this.drift('hh', 0.0018), vary(0.48, 0.08), false, true));
+      // hi-hat on 2 and 4 (a firmer chick when it carries the time alone), feathered bass drum on all four
+      [1, 3].forEach(b => this.hat(T(b) + this.drift('hh', 0.0018), vary(hat24 ? 0.85 : 0.48, 0.08), false, true));
       for (let b = 0; b < 4; b++) this.jazzKick(T(b) + this.drift('kick', 0.002), vary(br ? 0.06 : 0.085, 0.15) + (b === 0 ? 0.015 : 0));
-
-      // comping (Rhodes) sits a touch behind the beat
-      const O = offC;
-      const cell = this.comp(info, [
-        [{ b: 0, d: 0.9, v: 0.85 }, { b: 1 + O, d: 0.45, v: 1.0, roll: 0.004 }],                  // Charleston
-        [{ b: O, d: 0.45, v: 1.05, roll: 0.004 }, { b: 2, d: 1.1, v: 0.85 }],                      // reverse Charleston
-        [{ b: 1 + O, d: 1.5, v: 1.0 }, { b: 3 + O, d: 0.6, v: 1.05, next: true }],
-        [{ b: 0, d: 3.4, v: 0.8 }],
-        [{ b: 1, d: 0.35, v: 0.95, roll: 0.003 }, { b: 2 + O, d: 0.5, v: 1.0, roll: 0.004 }],
-        [{ b: 0, d: 0.9, v: 0.85 }, { b: 2 + O, d: 0.5, v: 1.05 }, { b: 3 + O, d: 0.6, v: 1.0, next: true }],
-        [{ b: 3 + O, d: 0.7, v: 1.05, next: true }],
-        [{ b: O, d: 0.4, v: 1.0, roll: 0.004 }, { b: 1 + O, d: 0.4, v: 0.9, roll: 0.004 }, { b: 3, d: 0.8, v: 0.9 }]
-      ], 0.014, 0.36, { roll: 0.009, jit: 0.008, drift: () => this.drift('keys', 0.003) });
 
       // snare: quiet chatter on the swung eighths, sometimes answering the comping
       const snareT = b => T(b) + this.drift('sn', 0.0025) + gauss() * 0.002;
@@ -1167,8 +1311,9 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         if (chance(0.14)) tap(b + off, vary(0.13, 0.25));
         else if (chance(0.05)) tap(b + 1 / 3, vary(0.1, 0.25));
       }
-      if (!info.sustain && cell && chance(0.3)) {
-        const offs = cell.filter(h => h.b % 1 > 0.1);
+      const cell = this.compCell;
+      if (!d.sustain && cell && this.opts.feel === 'four' && chance(0.3)) {
+        const O = 0.5 + (off - 0.5) * 0.85, offs = cell.filter(h => h.b % 1 > 0.1);
         if (offs.length) tap(pick(offs).b - O + off, vary(0.34, 0.12));
       }
       // phrase-end setup figures
@@ -1180,10 +1325,6 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         else { this.jazzKick(T(1 + off), vary(0.35)); tap(3 + off, vary(0.38)); }
         this.pendingCrash = chance(0.45);
       }
-
-      // bass
-      if (walkNow) this.walkBass(info, T, off); else this.twoFeel(info, T, off);
-      this.barNo++;
     }
     bassAt(b, T) { return T(b) - 0.004 + this.drift('bass', 0.002) + gauss() * 0.0015; } // bassist sits slightly on top
     walkBass(info, T, off) {
@@ -1231,6 +1372,64 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   }
 
   Object.assign(CT, { swingFrac, QUAL, STYLES, RUNG_NAME, buildLoop, tempoFor, Band, voicing, chordName, RUNG_TEMPO_OFFSET });
+  if (typeof module !== 'undefined') module.exports = CT;
+})();
+
+'use strict';
+var CT = (typeof CT !== 'undefined') ? CT : {};
+(function () {
+  // Per-style backing options. Each style has its own defaults; the user's changes are stored
+  // per style, so restoring one style leaves the others alone. Tempo is stored and restored separately.
+  const CYMBALS = {
+    jazz: [['auto', 'Mix'], ['ride', 'Ride'], ['brushes', 'Brushes'], ['hat24', 'Hat 2 & 4']],
+    lofi: [['hat', 'Hi-hat'], ['ride', 'Ride'], ['none', 'None']],
+    rnb: [['shaker', 'Shaker'], ['hat', 'Hi-hat'], ['ride', 'Ride'], ['none', 'None']],
+    funk: [['hat', 'Hi-hat'], ['ride', 'Ride'], ['none', 'None']]
+  };
+  const BASE = { feel: 'four', drums: true, bass: true, comp: 'keys' };
+  const STYLE_DEFAULTS = {
+    jazz: Object.assign({}, BASE, { cymbal: 'auto' }),
+    lofi: Object.assign({}, BASE, { cymbal: 'hat' }),
+    rnb: Object.assign({}, BASE, { cymbal: 'shaker' }),
+    funk: Object.assign({}, BASE, { cymbal: 'hat' })
+  };
+  const KEYS = ['feel', 'drums', 'bass', 'comp', 'cymbal'];
+  let cache = null;
+  function all() {
+    if (!cache) {
+      cache = CT.store.get('styleOpts', null);
+      if (!cache) {
+        cache = {};
+        // carry over the old global instrument mutes, once, into every style
+        const s = CT.store.get('settings', {}), m = s.mute || {};
+        if (m.drums || m.bass || m.keys) for (const id in STYLE_DEFAULTS) cache[id] = { drums: !m.drums, bass: !m.bass, comp: m.keys ? 'none' : 'keys' };
+        CT.store.set('styleOpts', cache);
+      }
+    }
+    return cache;
+  }
+  function styleOpts(id) {
+    const o = Object.assign({}, STYLE_DEFAULTS[id] || BASE, (all()[id]) || {});
+    if (!CYMBALS[id] || !CYMBALS[id].some(c => c[0] === o.cymbal)) o.cymbal = (STYLE_DEFAULTS[id] || {}).cymbal;
+    if (o.bpm == null) o.bpm = null;
+    return o;
+  }
+  function setStyleOpt(id, key, val) {
+    const a = all(); a[id] = a[id] || {};
+    if (key !== 'bpm' && STYLE_DEFAULTS[id] && STYLE_DEFAULTS[id][key] === val) delete a[id][key];
+    else a[id][key] = val;
+    CT.store.set('styleOpts', a);
+  }
+  function resetStyleOpts(id) {
+    const a = all(), bpm = a[id] && a[id].bpm;
+    a[id] = bpm != null ? { bpm } : {};
+    CT.store.set('styleOpts', a);
+  }
+  function resetStyleTempo(id) { const a = all(); if (a[id]) delete a[id].bpm; CT.store.set('styleOpts', a); }
+  function styleOptsChanged(id) { const o = (all()[id]) || {}; return KEYS.some(k => k in o); }
+  function setAllStyleOpts(v) { cache = v && typeof v === 'object' ? v : {}; CT.store.set('styleOpts', cache); }
+
+  Object.assign(CT, { CYMBALS, STYLE_DEFAULTS, styleOpts, setStyleOpt, resetStyleOpts, resetStyleTempo, styleOptsChanged, allStyleOpts: () => all(), setAllStyleOpts });
   if (typeof module !== 'undefined') module.exports = CT;
 })();
 
@@ -2375,6 +2574,105 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
 })();
 
 'use strict';
+var CT = (typeof CT !== 'undefined') ? CT : {};
+(function () {
+  // Backing band pop-up: tempo, feel, instruments, cymbals and comping for each style.
+  // sh: { type: 'style', where: 'free' | 'settings' | 'session', style }
+  const sv = (body, vb) => `<svg viewBox="${vb || '0 0 32 32'}" aria-hidden="true">${body}</svg>`;
+  const IC = {
+    half: sv('<ellipse cx="13" cy="23" rx="5" ry="3.6" transform="rotate(-20 13 23)"/><path d="M17.6 21.6V6"/>'),
+    four: sv('<ellipse cx="13" cy="23" rx="5" ry="3.6" transform="rotate(-20 13 23)" class="f"/><path d="M17.6 21.6V6"/>'),
+    double: sv('<ellipse cx="9" cy="24" rx="4" ry="3" transform="rotate(-20 9 24)" class="f"/><ellipse cx="22" cy="22" rx="4" ry="3" transform="rotate(-20 22 22)" class="f"/><path d="M12.7 23V8l13-2.5v15"/><path d="M12.7 12l13-2.5" stroke-width="3"/>'),
+    drums: sv('<ellipse cx="16" cy="12" rx="10" ry="4"/><path d="M6 12v9c0 2.2 4.5 4 10 4s10-1.8 10-4v-9"/><path d="M9 4l5 6M23 4l-5 6"/>'),
+    bass: sv('<path d="M7 12.5a2.2 2.2 0 1 1 1.2 2c.6-5 4.4-8 8.3-8 4.2 0 6.5 3 6.5 6.8 0 6.4-6.4 11-14.5 13.7"/><circle cx="8.6" cy="12.6" r="1.6" class="f"/><circle cx="27" cy="10" r="1.3" class="f"/><circle cx="27" cy="16" r="1.3" class="f"/>'),
+    keys: sv('<rect x="3" y="7" width="26" height="18" rx="2"/><path d="M9.5 7v18M16 7v18M22.5 7v18"/><path d="M7.5 7v10M13.5 7v10M20 7v10M26 7v10" stroke-width="3"/>'),
+    guitar: sv('<path d="M22 4l6 6-2 2-6-6z"/><path d="M21 9l-6.5 6.5"/><path d="M15 12.5c-1.6-1.7-4.6-1.9-6.4-.1-1 1-1.1 2.4-.7 3.4-1.7.1-3.4.8-4.4 2.2-1.9 2.8-.9 6.4 1.7 8.8 2.4 2.6 6 3.6 8.8 1.7 1.4-1 2.1-2.7 2.2-4.4 1 .4 2.4.3 3.4-.7 1.8-1.8 1.6-4.8-.1-6.4"/><circle cx="12.5" cy="19.5" r="1.8"/>'),
+    off: sv('<circle cx="16" cy="16" r="10"/><path d="M9 23L23 9"/>'),
+    ride: sv('<ellipse cx="16" cy="13" rx="12" ry="3.5"/><path d="M16 9.5v-2M16 16.5V28M11 28h10"/>'),
+    brushes: sv('<path d="M16 29V17"/><path d="M16 17L8 4M16 17l-4-13.5M16 17V3.5M16 17l4-13.5M16 17l8-13"/>'),
+    hat: sv('<ellipse cx="16" cy="9" rx="10" ry="2.6"/><ellipse cx="16" cy="13" rx="10" ry="2.6"/><path d="M16 6.4V4M16 15.6V28M11 28h10"/>'),
+    hat24: sv('<ellipse cx="16" cy="8" rx="9" ry="2.4"/><ellipse cx="16" cy="11.5" rx="9" ry="2.4"/><path d="M16 14v4"/><text x="16" y="29" text-anchor="middle" font-size="10" font-weight="800" stroke="none" fill="currentColor">2 4</text>'),
+    mix: sv('<ellipse cx="11" cy="10" rx="8" ry="2.6"/><path d="M11 12.6V28"/><path d="M22 28V18M22 18l-5-9M22 18l-1.5-10M22 18l1.5-10M22 18l5-9"/>'),
+    shaker: sv('<rect x="11" y="4" width="10" height="20" rx="5" transform="rotate(20 16 14)"/><path d="M8 26l2-1M24 6l-1.6 1.2M6 20l2 .3M26 10l-1.8.6"/>'),
+    play: sv('<path d="M10 7l15 9-15 9z" class="f"/>'),
+    stop: sv('<rect x="9" y="9" width="14" height="14" rx="2" class="f"/>'),
+    reset: sv('<path d="M7 16a9 9 0 1 0 3-6.7"/><path d="M7 5v5h5"/>'),
+    close: sv('<path d="M8 8l16 16M24 8L8 24"/>'),
+    gear: sv('<path d="M5 9h13M24 9h3M5 23h3M14 23h13"/><circle cx="21" cy="9" r="3"/><circle cx="11" cy="23" r="3"/><path d="M5 16h7M18 16h9"/><circle cx="15" cy="16" r="3"/>')
+  };
+  const FEELS = [['half', 'Half'], ['four', 'Four'], ['double', 'Double']];
+  const COMPS = [['keys', 'Keys'], ['guitar', 'Guitar'], ['none', 'Off']];
+  const CYM_ICON = { auto: 'mix', ride: 'ride', brushes: 'brushes', hat24: 'hat24', hat: 'hat', shaker: 'shaker', none: 'off' };
+  const tile = (act, attrs, icon, label, on, cls) => `<button class="so-tile${on ? ' on' : ''}${cls || ''}" data-act="${act}" ${attrs} aria-pressed="${on ? 'true' : 'false'}">${IC[icon]}<span>${label}</span></button>`;
+
+  function html(sh, api) {
+    const id = sh.style, S = CT.STYLES[id], o = CT.styleOpts(id), playing = api.demoOn();
+    let h = `<div class="sheet so"><div class="so-head"><h3>${S.name}</h3><button class="iconbtn${playing ? ' on' : ''}" data-act="so-play" aria-label="${playing ? 'Stop preview' : 'Preview'}">${IC[playing ? 'stop' : 'play']}</button><button class="iconbtn" data-act="close-sheet" aria-label="Close">${IC.close}</button></div>`;
+    if (sh.where !== 'session') h += `<div class="so-styles">${Object.values(CT.STYLES).map(s => `<button class="so-st${s.id === id ? ' on' : ''}" data-act="so-style" data-v="${s.id}">${s.name}${CT.styleOptsChanged(s.id) || CT.styleOpts(s.id).bpm != null ? '<i></i>' : ''}</button>`).join('')}</div>`;
+    if (sh.where === 'free') {
+      const def = api.defaultBpm(id), bpm = o.bpm || def, lo = Math.max(30, def - 100), hi = def + 100;
+      h += `<div class="so-lab">Tempo</div><div class="so-tempo"><button class="iconbtn" data-act="so-bpm-step" data-v="-1" aria-label="Slower">−</button><input class="so-bpm" type="number" inputmode="numeric" data-act="so-bpm-box" min="30" max="320" value="${bpm}" aria-label="Tempo in bpm"><span class="small">bpm</span><button class="iconbtn" data-act="so-bpm-step" data-v="1" aria-label="Faster">+</button>
+        <button class="so-reset${o.bpm != null && o.bpm !== def ? '' : ' hide'}" data-act="so-bpm-reset" aria-label="Back to ${def} bpm">${IC.reset}<span>${def}</span></button></div>
+        <input type="range" data-act="so-bpm" min="${lo}" max="${hi}" step="1" value="${Math.min(hi, Math.max(lo, bpm))}">`;
+    }
+    h += `<div class="so-lab">Feel</div><div class="so-tiles c3">${FEELS.map(f => tile('so-set', `data-k="feel" data-v="${f[0]}"`, f[0], f[1], o.feel === f[0])).join('')}</div>`;
+    h += `<div class="so-lab">Band</div><div class="so-tiles c3">${tile('so-tog', 'data-k="drums"', 'drums', 'Drums', o.drums, o.drums ? '' : ' x')}${tile('so-tog', 'data-k="bass"', 'bass', 'Bass', o.bass, o.bass ? '' : ' x')}<div></div></div>`;
+    h += `<div class="so-lab">Comping</div><div class="so-tiles c3">${COMPS.map(c => tile('so-set', `data-k="comp" data-v="${c[0]}"`, c[0] === 'none' ? 'off' : c[0], c[1], o.comp === c[0])).join('')}</div>`;
+    const cy = CT.CYMBALS[id];
+    h += `<div class="so-lab">${id === 'jazz' ? 'Cymbals' : 'Time'}</div><div class="so-tiles c${cy.length}${o.drums ? '' : ' dim'}">${cy.map(c => tile('so-set', `data-k="cymbal" data-v="${c[0]}"`, CYM_ICON[c[0]], c[1], o.cymbal === c[0])).join('')}</div>`;
+    h += `<button class="btn block ghost so-restore" data-act="so-restore" ${CT.styleOptsChanged(id) ? '' : 'disabled'}>${IC.reset}Restore ${S.name} defaults</button></div>`;
+    return h;
+  }
+
+  // returns true when the click was handled
+  function click(act, el, api) {
+    const sh = api.sheet(); if (!sh || sh.type !== 'style') return false;
+    const id = sh.style, d = el.dataset;
+    if (act === 'so-style') { sh.style = d.v; api.setStyle(d.v); if (api.demoOn()) { api.demo(false); api.demo(true); } }
+    else if (act === 'so-set') CT.setStyleOpt(id, d.k, d.v);
+    else if (act === 'so-tog') CT.setStyleOpt(id, d.k, !CT.styleOpts(id)[d.k]);
+    else if (act === 'so-restore') CT.resetStyleOpts(id);
+    else if (act === 'so-bpm-reset') { CT.resetStyleTempo(id); api.tempoChanged(); }
+    else if (act === 'so-bpm-step') return setBpm((CT.styleOpts(id).bpm || api.defaultBpm(id)) + Number(d.v), api, true);
+    else if (act === 'so-play') api.demo(!api.demoOn());
+    else return false;
+    api.redraw(); return true;
+  }
+  function setBpm(v, api, redraw) {
+    const sh = api.sheet(); if (!sh || !isFinite(v)) return true;
+    const id = sh.style, def = api.defaultBpm(id);
+    v = Math.round(Math.max(30, Math.min(320, v)));
+    if (v === def) CT.resetStyleTempo(id); else CT.setStyleOpt(id, 'bpm', v);
+    api.tempoChanged();
+    if (redraw) api.redraw();
+    else {
+      const bx = document.querySelector('[data-act="so-bpm-box"]'), sl = document.querySelector('[data-act="so-bpm"]'), rs = document.querySelector('[data-act="so-bpm-reset"]');
+      if (bx && document.activeElement !== bx) bx.value = v;
+      if (sl && document.activeElement !== sl) sl.value = v;
+      if (rs) rs.classList.toggle('hide', v === def);
+    }
+    return true;
+  }
+  function input(el, api) {
+    if (el.dataset.act === 'so-bpm') return setBpm(parseFloat(el.value), api, false);
+    return false;
+  }
+  function change(el, api) {
+    if (el.dataset.act === 'so-bpm-box') return setBpm(parseFloat(el.value), api, true);
+    return false;
+  }
+  // compact summary for the Free page: icons for the current setup, tap to open the pop-up
+  function summary(id, bpm) {
+    const o = CT.styleOpts(id);
+    const parts = [IC[o.feel]];
+    if (o.drums) parts.push(IC.drums); if (o.bass) parts.push(IC.bass); if (o.comp !== 'none') parts.push(IC[o.comp]);
+    return `<button class="so-sum" data-act="style-opts">${bpm ? `<b>${bpm}</b><span class="small">bpm</span>` : ''}<span class="so-ics">${parts.join('')}</span><span class="so-gear">${IC.gear}</span></button>`;
+  }
+
+  CT.styleUI = { html, click, input, change, summary, IC };
+})();
+
+'use strict';
 (function () {
   const U = CT.ui, { $, $$, esc, DEGCOL, boardSVG, boardOrient, fmtMs, pct, mmss, fmtDate } = U;
   const A = {
@@ -2536,9 +2834,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       h += `<div class="field"><label>Targets</label>${seg('free-set', 'plan', [['fixed', 'One degree'], ['announced', 'Shown ahead'], ['live', 'Called live']], f.plan)}</div>`;
       if (f.plan === 'fixed') h += `<div class="field"><label>Degree</label><div class="chips">${['R', '3', '5'].map(d => chip('free-set', `data-k="deg" data-v="${d}"`, `<span class="dg-${d}">${d}</span>`, f.deg === d)).join('')}</div></div>`;
       h += `<div class="field"><label>Style</label><div class="chips">${Object.values(CT.STYLES).map(s => chip('set', `data-k="style" data-v="${s.id}"`, s.name, st.style === s.id)).join('')}</div></div>`;
+      h += `<div class="field"><label>Band</label>${CT.styleUI.summary(st.style, freeBpm())}</div>`;
       h += `<div class="field"><label>Where to land</label>${seg('set', 'timing', [['beat', 'On beat 1'], ['anticip', 'Just before'], ['either', 'Either']], st.timing)}</div>`;
-      const def = freeDefaultBpm(), bpm = A.free.bpm || def, lo = Math.max(30, def - 100), hi = def + 100;
-      h += `<div class="field"><label>Tempo <span class="small">· default ${def} bpm</span></label><div class="row"><input class="grow" type="range" data-act="free-bpm" min="${lo}" max="${hi}" step="1" value="${Math.min(hi, Math.max(lo, bpm))}"><input class="bpmbox" type="number" inputmode="numeric" data-act="free-bpm-box" min="30" max="320" value="${bpm}"><span class="small">bpm</span></div>${A.free.bpm && A.free.bpm !== def ? `<button class="btn sm ghost" data-act="free-bpm-reset" style="margin-top:6px">Back to ${def}</button>` : ''}</div>`;
       if (f.rung === 1) h += `<div class="field"><label>Loop length</label>${seg('set', 'loopBars', [[2, '2 bars'], [4, '4 bars'], [8, '8 bars']], st.loopBars)}</div>`;
       if (f.rung === 4) h += `<div class="field"><label>Bars per chord</label>${seg('set', 'barsEach', [[1, '1 bar'], [2, '2 bars']], st.barsEach)}</div>`;
     }
@@ -2550,10 +2847,12 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     h += `<div class="sep"></div><button class="btn primary block" data-act="free-start">Start ${f.count} ${f.drill === 'land' ? 'landings' : 'prompts'}</button><div class="sep"></div>`;
     return h;
   }
-  function freeDefaultBpm() {
+  function freeDefaultBpm(style) {
     const f = A.free, st = A.settings, unit = f.unit === 'ALL' ? 'C' : f.unit;
-    return CT.tempoFor(st.style, f.rung, CT.tierOf(CT.progressStore.tiers(), unit, f.rung), st.tempoAdj);
+    return CT.tempoFor(style || st.style, f.rung, CT.tierOf(CT.progressStore.tiers(), unit, f.rung), st.tempoAdj);
   }
+  // Free landing tempo: the style's saved tempo, or the level default
+  const freeBpm = style => CT.styleOpts(style || A.settings.style).bpm || freeDefaultBpm(style);
   function freeCfg() {
     const f = A.free, st = A.settings;
     const specs = { find: { kind: 'task', mode: 'screen', tasks: (CT.stepDef(f.task) || CT.stepDef('t3')).tasks, key: f.task }, call: { kind: 'degree', mode: 'play' }, both: { kind: 'degree', mode: 'both' }, name: { kind: 'name', mode: 'screen' }, build: { kind: 'build', mode: 'screen' }, sweep: { kind: 'sweep', mode: 'play' }, land: { kind: 'land', mode: 'play', rung: f.rung, plan: f.plan, deg: f.deg } };
@@ -2562,7 +2861,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     if (drill === 'name' || drill === 'build') spec.degs = ['R', '3', '5'];
     const title = (drill === 'find' ? (CT.stepDef(f.task) || CT.stepDef('t3')).title : DRILLS.find(d => d[0] === drill)[1]) + (drill === 'land' ? ' · ' + CT.RUNG_NAME[f.rung] : '');
     const scr = screenDrill(drill), unitId = (!scr && f.unit === 'ALL') ? 'C' : f.unit;
-    return { kind: 'free', title, quality: f.quality, style: st.style, input: scr ? 'self' : st.input, gated: false, tempo: drill === 'land' ? (f.bpm || freeDefaultBpm()) : undefined, segments: [{ unitId, stepKey: null, spec, sec: 36000, count: f.count || 20, role: 'main', title }] };
+    return { kind: 'free', title, quality: f.quality, style: st.style, input: scr ? 'self' : st.input, gated: false, tempo: drill === 'land' ? freeBpm() : undefined, segments: [{ unitId, stepKey: null, spec, sec: 36000, count: f.count || 20, role: 'main', title }] };
   }
   function packetCfg(plan) {
     const st = A.settings;
@@ -2644,8 +2943,9 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       <div class="field"><label>One-chord loop length</label>${seg('set', 'loopBars', [[2, '2 bars'], [4, '4 bars'], [8, '8 bars']], st.loopBars)}</div>
       <div class="field"><label>Four-chord bars per chord</label>${seg('set', 'barsEach', [[1, '1 bar'], [2, '2 bars']], st.barsEach)}</div></div>`;
     h += `<h2>Backing track</h2><div class="card"><div class="field" style="margin-top:0"><label>Style</label><div class="chips">${Object.values(CT.STYLES).map(s => chip('set', `data-k="style" data-v="${s.id}"`, s.name, st.style === s.id)).join('')}</div><div class="small" style="margin-top:6px">${CT.STYLES[st.style].desc}</div></div>
+      <div class="field"><label>Feel and instruments</label>${CT.styleUI.summary(st.style)}</div>
       ${range('tempoAdj', 'Guided steps: tempo offset from each level', -40, 40, 1, RANGEFMT.tempoAdj)}${range('swing', 'Swing', -1, 1, 0.05, RANGEFMT.swing)}
-      ${['drums', 'bass', 'keys'].map(k => `<div class="field"><label>${k[0].toUpperCase() + k.slice(1)}</label><div class="row"><input class="grow" type="range" data-act="range" data-k="levels.${k}" min="0" max="1" step="0.05" value="${st.levels[k]}"><button class="chip${st.mute[k] ? '' : ' on'}" data-act="toggle" data-k="mute.${k}">${st.mute[k] ? 'Muted' : 'On'}</button></div></div>`).join('')}
+      ${['drums', 'bass', 'keys'].map(k => `<div class="field"><label>${k === 'keys' ? 'Comping' : k[0].toUpperCase() + k.slice(1)} level</label><input type="range" data-act="range" data-k="levels.${k}" min="0" max="1" step="0.05" value="${st.levels[k]}"></div>`).join('')}
       ${range('brightness', 'Rhodes brightness', 0, 1, 0.05, RANGEFMT.brightness)}${range('reverb', 'Reverb', 0, 1, 0.05, RANGEFMT.reverb)}
       <div class="field"><label>Chord richness</label>${seg('set', 'richness', [[0, 'Sevenths'], [1, 'Extended'], [2, 'Rich']], st.richness)}</div>
       <div class="field"><label>Variety</label>${seg('set', 'variety', [['auto', 'Auto'], [0, 'Fixed'], [1, 'Some'], [2, 'Lots']], st.variety)}</div>${sw('vinyl', 'Vinyl crackle in lo-fi')}
@@ -2659,6 +2959,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   // ------------------------------------------------------------------ SHEETS
   function sheetHTML() {
     const sh = A.sheet; if (!sh) return '';
+    if (sh.type === 'style') return CT.styleUI.html(sh, styleAPI);
     const st = A.settings, prog = CT.progressStore.get();
     if (sh.type === 'step') {
       const s = CT.stepDef(sh.k), u = { name: unitName(sh.u) }, t = CT.stepStatus(prog, sh.u, sh.k, st), e = (prog[sh.u] && prog[sh.u][sh.k]) || { sessions: [] };
@@ -2846,7 +3147,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     if (v.status === 'paused') ov = `<div class="ov"><div class="big-n">Paused</div>${v.notice ? `<div class="notice">${esc(v.notice)}</div>` : ''}<button class="btn primary" data-act="s-resume">Resume</button><button class="btn" data-act="s-finish">Finish now and score it</button><button class="btn" data-act="s-save">Save partial and leave</button><button class="btn bad ghost" data-act="s-discard">Discard session</button></div>`;
     else if (v.countdown) ov = `<div class="ov"><div class="num">${v.countdown}</div><div class="sub">Ready</div></div>`;
     else if (v.transition) ov = `<div class="ov"><div class="sub">Next</div><div class="big-n" style="font-size:26px">${esc(v.transition)}</div></div>`;
-    root.innerHTML = `<div class="sess"><div class="shead"><button class="iconbtn" data-act="s-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button><div class="st">${role}${esc(seg.title || spec.title || '')}</div><div id="timer">${timerText(v, s)}</div></div><div class="budget"><i id="budget" style="width:${budgetPct(v, s)}%"></i></div>
+    root.innerHTML = `<div class="sess"><div class="shead"><button class="iconbtn" data-act="s-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button><div class="st">${role}${esc(seg.title || spec.title || '')}</div>${land ? `<button class="iconbtn gearbtn" data-act="style-opts" aria-label="Band options">${CT.styleUI.IC.gear}</button>` : ''}<div id="timer">${timerText(v, s)}</div></div><div class="budget"><i id="budget" style="width:${budgetPct(v, s)}%"></i></div>
       <div class="lcol"><div class="prompt">${v.notice && v.status !== 'paused' ? `<div class="notice">${esc(v.notice)}</div>` : ''}<div class="sub">${esc(v.sub || (v.pl ? v.pl.label + ' · ' + v.pl.shapeLabel : ''))}</div><div class="big">${esc(v.text || (land ? (v.kind === 'jam' ? 'Jam' : 'Land on the beat') : ''))}</div>${v.status !== 'paused' && !v.countdown ? `<div class="help">${esc(helpText(v, s, spec))}</div>` : ''}${v.task && v.task.order.length > 1 ? `<div class="phases">${v.task.labels.map((l, i) => `<span class="ph${i < v.task.idx ? ' d' : i === v.task.idx ? ' on' : ''}">${i < v.task.idx ? '✓ ' : ''}${l}</span>`).join('')}</div>` : ''}</div>${land && !wide ? '' : `<div class="ctl-slot">${ctl}</div>`}</div>
       <div class="rcol"><div class="boardwrap" id="boardbox">${boardHTML(v, s)}</div>${land && !wide ? `<div class="controls">${ctl}</div>` : ''}</div>${ov}</div>`;
     if (land) { A.landSig = ''; A.staffSig = ''; updateLand(); }
@@ -2967,7 +3268,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   function demoBand() {
     ensureAudio(); if (A.demo) { clearInterval(A.demo.timer); A.band.close(); A.demo = null; return; }
     const st = A.settings; A.band.open({ style: st.style, levels: st.levels, mute: st.mute, brightness: st.brightness, reverb: st.reverb, vinyl: st.vinyl, keysGain: 1, variety: 2 });
-    const sess = {}, tempo = CT.tempoFor(st.style, 3, 2, st.tempoAdj), spb = 60 / tempo; let t = A.ctx.currentTime + 0.2, bar = 0, loop = null, bi = 0;
+    const sess = {}, tempo = (A.sheet && A.sheet.type === 'style' && A.sheet.where === 'free') ? freeBpm() : CT.tempoFor(st.style, 3, 2, st.tempoAdj), spb = 60 / tempo; let t = A.ctx.currentTime + 0.2, bar = 0, loop = null, bi = 0;
     const tick = () => {
       while (t < A.ctx.currentTime + 0.5) {
         if (!loop || bi >= loop.bars) { loop = CT.buildLoop({ rung: 3, quality: 'major', key: Math.floor(Math.random() * 12), richness: st.richness, variety: 2, sess }); bi = 0; loop.chords.forEach((c, i) => { c.startBar = loop.chords.slice(0, i).reduce((a, x) => a + x.bars, 0); }); }
@@ -2977,8 +3278,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         t += 4 * spb; bi++;
       }
     };
-    A.demo = { timer: setInterval(tick, 50) }; tick();
-    setTimeout(() => { if (A.demo) demoBand(); }, 24000);
+    const demo = A.demo = { timer: setInterval(tick, 50) }; tick();
+    setTimeout(() => { if (A.demo === demo) { demoBand(); if (A.sheet && A.sheet.type === 'style') renderSheet(); } }, 24000);
   }
 
   // ------------------------------------------------------------------ events
@@ -3007,7 +3308,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const hit = e.target.closest && e.target.closest('.hit'); return;
     }
     const act = el.dataset.act, d = el.dataset;
-    if (act === 'bg') { if (e.target === el) { A.sheet = null; renderSheet(); } return; }
+    if (act === 'bg') { if (e.target === el) closeSheet(); return; }
+    if (act.startsWith('so-') && CT.styleUI.click(act, el, styleAPI)) return;
     switch (act) {
       case 'tab': A.tab = d.v; render(); break;
       case 'set': { const v = parseV(d.v); setS(d.k, v); if (d.k === 'micSens' && A.mic) A.mic.refreshGate(); if (d.k === 'quality' || d.k === 'input' || d.k === 'style') { render(); } else render(); break; }
@@ -3016,7 +3318,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       case 'toggle': setS(d.k, !getS(d.k)); if (A.sheet) renderSheet(); render(); break;
       case 'unit': A.unitSel = d.u; render(); break;
       case 'open-step': showSheet({ type: 'step', u: d.u, k: d.k, count: A.settings.promptCount }); break;
-      case 'close-sheet': A.sheet = null; renderSheet(); break;
+      case 'close-sheet': closeSheet(); break;
+      case 'style-opts': openStyleOpts(); break;
       case 'start-guitar': startGuitar(A.settings.promptCount); break;
       case 'start-screen': startScreen(A.settings.promptCount); break;
       case 'step-count': A.sheet.count = +d.v; renderSheet(); break;
@@ -3033,7 +3336,6 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       case 'drop-active': CT.activeStore.set(null); render(); break;
       case 'free-set': A.free[d.k] = parseV(d.v); render(); break;
       case 'free-count': A.free.count = +d.v; render(); break;
-      case 'free-bpm-reset': A.free.bpm = null; render(); break;
       case 'free-deg': { const i = A.free.degs.indexOf(d.v); if (i >= 0) { if (A.free.degs.length > 1) A.free.degs.splice(i, 1); } else A.free.degs.push(d.v); render(); break; }
       case 'free-start': startSession(freeCfg()); break;
       case 'log-days': A.logDays = d.v === 'all' ? 'all' : +d.v; render(); break;
@@ -3079,14 +3381,31 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     const cfg = { kind: 'free', title: 'Open position · ' + u.name, quality: A.settings.quality === 'mix' ? 'major' : A.settings.quality, style: A.settings.style, input: A.settings.input, gated: false, open: true, segments: [{ unitId: unit, stepKey: null, spec: { kind: 'degree', mode: 'screen', degs: ['R', '3', '5'] }, sec: 36000, count: A.settings.promptCount, role: 'main', title: 'Open shape · ' + u.name }] };
     startSession(cfg);
   }
-  function setFreeBpm(v, from) {
-    if (!isFinite(v)) return; v = Math.round(Math.max(30, Math.min(320, v))); A.free.bpm = v;
-    const sl = $('[data-act="free-bpm"]'), bx = $('[data-act="free-bpm-box"]');
-    if (sl && from !== 'slider') sl.value = v; if (bx && from !== 'box') bx.value = v;
+  // ------------------------------------------------------------------ band options pop-up
+  const styleAPI = {
+    sheet: () => A.sheet,
+    redraw: () => { renderSheet(); if (!A.session) render(); },
+    setStyle: id => setS('style', id),
+    defaultBpm: id => freeDefaultBpm(id),
+    tempoChanged: () => { },
+    demoOn: () => !!A.demo,
+    demo: on => { if (!!A.demo !== on) demoBand(); }
+  };
+  function openStyleOpts() {
+    const s = A.session;
+    if (s) {
+      // the band picks up the changes when the session resumes; the paused screen stays underneath
+      if (s.status === 'running') s.pause();
+      showSheet({ type: 'style', where: 'session', style: s.cfg.style });
+    } else showSheet({ type: 'style', where: A.tab === 'free' && A.free.drill === 'land' ? 'free' : 'settings', style: A.settings.style });
+  }
+  function closeSheet() {
+    if (A.sheet && A.sheet.type === 'style' && A.demo) demoBand();
+    A.sheet = null; renderSheet(); if (!A.session) render();
   }
   function onInput(e) {
     const el = e.target;
-    if (el.dataset.act === 'free-bpm') return setFreeBpm(parseFloat(el.value), 'slider');
+    if (CT.styleUI.input(el, styleAPI)) return;
     if (el.dataset.act !== 'range') return;
     const v = parseFloat(el.value); setS(el.dataset.k, v);
     const f = fmtFor(el.dataset.k), lab = $('#rv-' + el.dataset.k.replace('.', '-')); if (lab) lab.textContent = f ? f(v) : v;
@@ -3098,7 +3417,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   function init() {
     A.settings = CT.settings();
     document.addEventListener('click', onClick); document.addEventListener('input', onInput);
-    document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.act === 'free-bpm-box') { setFreeBpm(parseFloat(e.target.value), 'box'); render(); } });
+    document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.act) CT.styleUI.change(e.target, styleAPI); });
     document.addEventListener('pointerdown', onPointer, { passive: false });
     document.addEventListener('visibilitychange', () => { if (document.hidden && A.session && A.session.status === 'running') A.session.pause(); });
     window.addEventListener('orientationchange', () => { setTimeout(() => { if (A.session) { A.lastSig = ''; A.session.emit(); } else render(); }, 200); });
