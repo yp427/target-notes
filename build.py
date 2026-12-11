@@ -14,4 +14,7 @@ os.makedirs('docs',exist_ok=True); shutil.copy('dist/index.html','docs/index.htm
 ASSETS=['manifest.webmanifest']+[f for f in sorted(glob.glob('icons/*')) if f.endswith(('.png','.svg'))]
 for d in ('dist','docs'):
     for f in ASSETS: shutil.copy(f, os.path.join(d, os.path.basename(f)))
+# comping guitar samples (CC0 Shinyguitar subset, see tools/make_guitar_sprite.py)
+if os.path.exists('assets/guitar.mp3'):
+    shutil.copy('assets/guitar.mp3','dist/guitar.mp3'); shutil.copy('assets/guitar.mp3','docs/guitar.mp3')
 print('built',len(t)//1024,'KB')
