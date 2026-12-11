@@ -459,11 +459,21 @@
     } else if (spec.kind === 'build') goal = `<div class="goal">${K.seqGlyph(['R', '3', '5'], q, 44)}</div>`;
     else if (spec.kind === 'name') goal = `<div class="goal"><span class="gl gl-q" style="--s:56px">?</span></div>`;
     else if (land) goal = '';
+    else if (v.deg && playing && spec.kind === 'degree' && v.pl) {
+      // chord  >  degree (in the 10 s ring)  =  note. The note shows once it's heard or the time runs out.
+      const rootN = CT.pcName(v.pl.key, q), nm = U.toneName(rootN, v.deg, q === 'minor' ? 3 : 4, 7);
+      const res = v.resolved && v.feedback ? (v.feedback.ok ? 'ok' : 'bad') : '';
+      const lim = v.playLimit || 10000, left = Math.max(0, lim - (s.prompt && s.prompt.tPlay != null && !v.resolved ? performance.now() - s.prompt.tPlay : 0));
+      goal = `<div class="pgoal"><div class="pchord"><b>${esc(U.prettyChord(rootN))}</b><span>${q === 'minor' ? 'minor' : 'major'}</span></div><span class="pop">›</span>`
+        + `<div class="pdeg">${K.ring(1, 104, 7, DEGCOL[v.deg], null, K.glyph(v.deg, q, 64), 'tring')}<span class="psec" id="psec">${res ? '' : Math.ceil(left / 1000)}</span></div><span class="pop">=</span>`
+        + `<div class="pnote ${res}">${res ? `<b>${esc(nm)}</b>${I(res === 'ok' ? 'check' : 'x', 18)}` : `${I('guitar', 30)}<span class="q">?</span>`}</div></div>`
+        + `<div class="pshape">${I('guitar', 16)}<b>${esc(v.pl.shapeLabel.replace(/ shapes?$/, ''))}</b> shape</div>`;
+    }
     else if (v.deg) {
       const g = K.glyph(v.deg, q, playing ? 76 : 56);
       goal = playing && spec.kind === 'degree' ? `<div class="goal">${K.ring(1, 124, 8, DEGCOL[v.deg], null, g, 'tring')}</div>` : `<div class="goal">${g}</div>`;
     }
-    const chordChips = v.pl ? `<div class="cchips"><span class="cchip"><b>${esc(CT.pcName(v.pl.key, q).replace('b', '♭').replace('#', '♯'))}</b>${q === 'minor' ? 'minor' : 'major'}</span><span class="cchip"><b>${esc(v.pl.shapeLabel.replace(/ shapes?$/, ''))}</b>shape</span></div>` : '';
+    const chordChips = v.pl && !(playing && spec.kind === 'degree') ? `<div class="cchips"><span class="cchip"><b>${esc(CT.pcName(v.pl.key, q).replace('b', '♭').replace('#', '♯'))}</b>${q === 'minor' ? 'minor' : 'major'}</span><span class="cchip"><b>${esc(v.pl.shapeLabel.replace(/ shapes?$/, ''))}</b>shape</span></div>` : '';
     let ov = '';
     if (v.status === 'paused') ov = `<div class="ov"><span class="pico">${I('pause', 30)}</span>${v.notice ? `<div class="notice">${esc(v.notice)}</div>` : ''}<button class="btn primary" data-act="s-resume">${I('play', 18)}Resume</button><div class="ovgrid"><button class="btn" data-act="s-finish">${I('check', 20)}<span>Score it</span></button><button class="btn" data-act="s-save">${I('home', 20)}<span>Save, leave</span></button><button class="btn bad" data-act="s-discard">${I('x', 20)}<span>Discard</span></button></div></div>`;
     else if (v.countdown) ov = `<div class="ov"><div class="num">${v.countdown}</div></div>`;
@@ -496,11 +506,12 @@
   }
   function paintTimer() {
     const s = A.session, el = $('#tring'); if (!s || !el || !s.prompt) return;
-    const p = s.prompt, lim = A.settings.speedMs + 500, C = +el.dataset.c;
+    const p = s.prompt, lim = s.view.playLimit || 10000, C = +el.dataset.c;
     if (p.resolved || p.tPlay == null) return;
     const used = performance.now() - p.tPlay, frac = Math.max(0, 1 - used / lim);
     el.style.strokeDashoffset = (C * (1 - frac)).toFixed(1);
-    if (frac === 0) el.style.stroke = 'var(--bad)';
+    if (lim - used < 3000) el.style.stroke = 'var(--bad)';
+    const sec = $('#psec'); if (sec) { const t = String(Math.ceil(Math.max(0, lim - used) / 1000)); if (sec.textContent !== t) sec.textContent = t; sec.classList.toggle('low', lim - used < 3000); }
   }
   function updateLand() {
     const s = A.session; if (!s || !s.land) return;
