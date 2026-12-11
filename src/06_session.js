@@ -454,7 +454,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       L.nextBarT = ctx.currentTime + 0.35; L.countIn = this.settings.countIn; L.barCounter = 0; L.loopStartBar = 0; L.loopBarIdx = 0;
       L.curLoop = this.buildLoopFor(L.loopIdx);
       if (!L.curLoop) { this.view.notice = 'No usable positions for this setup.'; L.running = false; return this.emit(); }
-      L.nextLoop = null; this.clockSync();
+      L.nextLoop = L.loopIdx + 1 < L.loopsBudget ? this.buildLoopFor(L.loopIdx + 1) : null; this.clockSync();
       this.view.kind = L.jam ? 'jam' : 'land'; this.view.phase = 'land'; this.view.pl = L.curLoop.pl;
       this.view.land = { tempo: L.tempo, rung: L.rung, plan: L.spec.plan };
       if (this.landTimer) clearInterval(this.landTimer);
@@ -500,7 +500,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         L.countIn = false; L.nextBarT = t0 + 4 * spb; return;
       }
       const loop = L.curLoop, b = L.loopBarIdx;
-      if (b === 0) loop.startT = t0;
+      if (b === 0) { loop.startT = t0; if (!L.nextLoop && L.loopIdx + 1 < L.loopsBudget) L.nextLoop = this.buildLoopFor(L.loopIdx + 1); }
       // find chord for this bar
       let ci = 0; for (let i = 0; i < loop.chords.length; i++) if (b >= loop.chords[i].startBar) ci = i;
       const chord = loop.chords[ci], barIn = b - chord.startBar, left = chord.bars - barIn;
@@ -548,12 +548,12 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const now = ctx.currentTime, cur = this.landCurrentBar(now), spb = L.spb;
       const beat = cur ? clamp((now - cur.t0) / spb, 0, 3.999) : null;
       const loops = [L.prevLoop, L.curLoop, L.nextLoop].filter(Boolean), targets = [];
+      let prevEnd = null;
       loops.forEach(loop => {
         let base = loop.startT;
-        if (base == null) {
-          if (loop === L.nextLoop && L.curLoop && L.curLoop.startT != null) base = L.curLoop.startT + L.curLoop.bars * 4 * spb;
-          else if (loop === L.curLoop && L.countInT != null) base = L.countInT + 4 * spb;
-        }
+        if (base == null) base = prevEnd != null ? prevEnd : (loop === L.curLoop && L.countInT != null ? L.countInT + 4 * spb : null);
+        prevEnd = base == null ? null : base + loop.bars * 4 * spb;
+        loop.viewBase = base;
         if (base == null) return;
         loop.landings.forEach(l => {
           const t = base + l.bar * 4 * spb, ev = L.events.find(e => e.loopIdx === loop.idx && e.bar === l.bar);
@@ -564,7 +564,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const nextTarget = targets.find(t => t.t > now - spb * 0.8) || null;
       let loop = L.curLoop;
       if (cur && !cur.countIn) loop = loops.find(l => l.idx === cur.loopIdx) || L.curLoop;
-      return { now, cur, beat, spb, tempo: L.tempo, loop, targets, nextTarget, countIn: !!(cur && cur.countIn), ask: L.ask, jam: L.jam, plan: L.spec.plan, rung: L.rung, loopIdx: L.loopIdx, loopsTotal: L.loopsBudget };
+      return { now, cur, beat, spb, tempo: L.tempo, loop, loops, countInT: L.countInT, swing: L.swing, targets, nextTarget, countIn: !!(cur && cur.countIn), ask: L.ask, jam: L.jam, plan: L.spec.plan, rung: L.rung, loopIdx: L.loopIdx, loopsTotal: L.loopsBudget };
     }
     landEvaluate(ev) {
       const L = this.land, spb = ev.spb;

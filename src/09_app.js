@@ -253,8 +253,6 @@
       <div class="field"><label>Prompts per session</label>${seg('set', 'promptCount', COUNTS.map(c => [c, String(c)]), st.promptCount)}</div>
       <div class="field"><label>Key order</label>${seg('set', 'keyOrder', [['random', 'Random'], ['fifths', 'Circle of 5ths'], ['chromatic', 'Chromatic']], st.keyOrder)}</div>
       ${sw('showRoots', 'Show roots as anchors', 'Roots appear on the diagram while you hunt for 3rds and 5ths')}
-      <div class="field"><label>Landing hints</label>${seg('set', 'hintLevel', [[0, 'Off'], [1, 'Early steps'], [2, 'Always']], st.hintLevel)}</div>
-      ${sw('stayInPosition', 'Stay in position on chord changes', 'Off: the diagram follows each chord')}
       ${sw('countIn', 'Count-in bar before backing tracks')}${sw('metronomeCall', 'Metronome click during guitar prompts')}${sw('wakeLock', 'Keep the screen awake in sessions')}</div>`;
     h += `<h2>Mastery</h2><div class="card">${range('accPct', 'Accuracy needed', 70, 100, 1, RANGEFMT.accPct)}${range('speedMs', 'Response time per target', 1000, 4000, 100, RANGEFMT.speedMs)}
       <div class="field"><label>Clean sessions in a row</label>${seg('set', 'sessionsNeeded', [[1, '1'], [2, '2'], [3, '3']], st.sessionsNeeded)}</div>
@@ -352,7 +350,7 @@
   function budgetPct(v, s) { const seg = s.cfg.segments[s.segIdx]; if (!seg) return 0; const ss = s.segState[s.segIdx]; if (seg.count) return Math.min(100, ss.n / seg.count * 100); const used = ss.usedMs; return Math.min(100, used / (seg.sec * 1000) * 100); }
   function helpText(v, s, spec) {
     const mic = s.inputMode === 'mic';
-    if (v.kind === 'land') return mic ? 'Play the target so it sounds as the highlighted bar starts. The app listens for it.' : 'Play the target as the highlighted bar starts, then tap Landed it or Missed.';
+    if (v.kind === 'land') return mic ? 'Play each target as it reaches the green line.' : 'Play each target as it reaches the green line, then tap Landed it or Missed.';
     if (v.kind === 'task') return 'Tap each one on the diagram. Show me reveals them and counts as a miss.';
     if (v.kind === 'name') return 'Which chord tone is the note marked ?';
     if (v.kind === 'build') return 'Tap every root, 3rd and 5th in the shape.';
@@ -366,7 +364,12 @@
     const st = A.settings, pl = v.pl; if (!pl) return '';
     const orient = boardOrient(st); let dots = [], interactive = false;
     const q = pl.q, kind = v.kind;
-    if (kind === 'land' || kind === 'jam') return landBoard(s);
+    if (kind === 'land' || kind === 'jam') return '<div class="staffwrap" id="staffwrap"><div id="strip"></div><div class="ph"></div></div>';
+    const spec0 = s.specOf(s.seg);
+    if ((kind === 'degree' && spec0.mode === 'play') || kind === 'sweep') {
+      const root = CT.pcName(pl.key, q), deg = v.deg, third = q === 'minor' ? 3 : 4;
+      return U.staffCard({ sym: root + (q === 'minor' ? 'm' : ''), mark: { deg, label: CT.degLabel(deg, q), res: v.resolved && v.feedback ? (v.feedback.ok ? 'hit' : 'miss') : null, answer: v.resolved ? U.toneName(root, deg, third, 7) : null } });
+    }
     const rootsOn = st.showRoots && kind !== 'build' && kind !== 'name' && kind !== 'task' && v.deg !== 'R';
     if (rootsOn) CT.tonesByDeg(pl, 'R').forEach(t => dots.push({ s: t.s, f: t.f, kind: 'root' }));
     if (kind === 'name') {
@@ -385,22 +388,31 @@
     }
     return boardSVG({ pl, orient, dots, interactive });
   }
-  function landBoard(s) {
-    const snap = s.landSnapshot ? s.landSnapshot() : null;
-    const st = A.settings, orient = boardOrient(st);
-    const base = (snap && snap.loop && snap.loop.pl) || s.view.pl; if (!base) return '';
-    let pl = base, dots = [];
-    const next = snap && snap.nextTarget;
-    if (next) {
-      const ch = next.chord;
-      if (!st.stayInPosition) { const mp = CT.movePlacement(s.seg.unitId, ch.root, ch.third === 3 ? 'minor' : 'major', { limit: CT.limitFor(st) }); if (mp) pl = mp; }
-      const win = CT.chordTonesInWindow(ch.root, ch.third, Math.max(1, pl.lo), pl.hi);
-      if (st.showRoots && next.deg !== 'R') win.filter(t => t.deg === 'R').forEach(t => dots.push({ s: t.s, f: t.f, kind: 'root' }));
-      const spec = s.specOf(s.seg);
-      const hint = st.hintLevel === 2 || (st.hintLevel === 1 && spec.plan !== 'live' && (s.cfg.gated ? (spec.rung === 1) : true));
-      if (hint && !next.hidden) win.filter(t => t.deg === next.deg).forEach(t => dots.push({ s: t.s, f: t.f, kind: 'hint', deg: t.deg, label: CT.degLabel(t.deg, ch.third === 3 ? 'minor' : 'major') }));
-    }
-    return boardSVG({ pl, orient, dots, interactive: false });
+  function staffData(s) {
+    const snap = s.landSnapshot ? s.landSnapshot() : null; if (!snap || !snap.loops) return null;
+    const spb = snap.spb, bars = [], marks = [], st = A.settings;
+    let t0 = Infinity, end = -Infinity;
+    if (snap.countInT != null && s.land.curLoop && s.land.curLoop.idx === 0 && snap.now < snap.countInT + 8 * spb) { bars.push({ t: snap.countInT, countIn: true }); t0 = snap.countInT; end = snap.countInT + 4 * spb; }
+    snap.loops.forEach(loop => {
+      if (loop.viewBase == null) return;
+      loop.chords.forEach(c => { for (let k = 0; k < c.bars; k++) { const t = loop.viewBase + (c.startBar + k) * 4 * spb; bars.push({ t, sym: k === 0 ? c.name : '' }); t0 = Math.min(t0, t); end = Math.max(end, t + 4 * spb); } });
+    });
+    if (!bars.length) return null;
+    const offFrac = 0.5 + (snap.swing || 0) / 6, early = st.timing === 'anticip' ? spb * (1 - offFrac) : 0;
+    if (!snap.jam) (snap.targets || []).forEach(tg => {
+      const q = tg.chord.third === 3 ? 'minor' : 'major';
+      marks.push({ t: tg.t - early, deg: tg.deg, label: CT.degLabel(tg.deg, q), hidden: tg.hidden, res: tg.ev && tg.ev.result ? (tg.ev.result.ok ? 'hit' : 'miss') : null });
+    });
+    const sig = bars.map(b => Math.round(b.t * 100)).join(',') + '|' + marks.map(m => (m.hidden ? 'h' : m.deg) + (m.res || '')).join('');
+    return { bars, marks, t0, end, spb, now: snap.now, sig };
+  }
+  function updateStaff(s) {
+    const wrap = $('#staffwrap'), strip = $('#strip'); if (!wrap || !strip) return;
+    const d = staffData(s); if (!d) return;
+    const B = Math.max(28, Math.min(46, wrap.clientWidth / 12));
+    if (d.sig !== A.staffSig || B !== A.staffB) { A.staffSig = d.sig; A.staffB = B; const r = U.staffStrip({ bars: d.bars, marks: d.marks, t0: d.t0, end: d.end, spb: d.spb, B }); strip.innerHTML = r.svg; A.staffT0 = d.t0; A.staffX0 = r.x0; }
+    const ph = Math.round(wrap.clientWidth * 0.16);
+    strip.style.transform = `translateX(${ph - A.staffX0 - (d.now - A.staffT0) / d.spb * A.staffB}px)`;
   }
   function landPanel(s) {
     const snap = s.landSnapshot(); if (!snap || !snap.loop) return { html: '', sig: '' };
@@ -429,7 +441,7 @@
     const v = s.view; const fb = v.feedback && performance.now() - v.feedback.t < 2200 ? `<div class="fb ${v.feedback.ok ? 'ok' : 'bad'}">${v.feedback.ok ? '✓' : '✗'} ${esc(v.feedback.text)}</div>` : '<div class="fb"></div>';
     let ask = '';
     if (snap.ask) ask = `<div class="ansrow"><button class="btn" style="color:var(--good)" data-act="got">Landed it</button><button class="btn" style="color:var(--bad)" data-act="miss">Missed</button></div>`;
-    const html = `<div class="chart">${tgt}<div class="bars">${bars}</div><div class="beats">${beats}</div>${fb}${ask}</div>`;
+    const html = `<div class="chart">${tgt}<div class="beats">${beats}</div>${fb}${ask}</div>`;
     const sig = [loop.idx, cur && cur.barInLoop, cur && cur.countIn, beat, nt && nt.deg, nt && nt.hidden, nt && nt.loopIdx + ':' + nt.bar, !!snap.ask, v.feedback && v.feedback.t, (snap.targets || []).map(t => (t.ev && t.ev.result ? 1 : 0) + (t.hidden ? 'h' : '')).join('')].join('|');
     return { html, sig, boardSig: [nt && nt.chord.root, nt && nt.deg, nt && nt.hidden, loop.idx].join('|') };
   }
@@ -455,7 +467,7 @@
     root.innerHTML = `<div class="sess"><div class="shead"><button class="iconbtn" data-act="s-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button><div class="st">${role}${esc(seg.title || spec.title || '')}</div><div id="timer">${timerText(v, s)}</div></div><div class="budget"><i id="budget" style="width:${budgetPct(v, s)}%"></i></div>
       <div class="lcol"><div class="prompt">${v.notice && v.status !== 'paused' ? `<div class="notice">${esc(v.notice)}</div>` : ''}<div class="sub">${esc(v.sub || (v.pl ? v.pl.label + ' · ' + v.pl.shapeLabel : ''))}</div><div class="big">${esc(v.text || (land ? (v.kind === 'jam' ? 'Jam' : 'Land on the beat') : ''))}</div>${v.status !== 'paused' && !v.countdown ? `<div class="help">${esc(helpText(v, s, spec))}</div>` : ''}${v.task && v.task.order.length > 1 ? `<div class="phases">${v.task.labels.map((l, i) => `<span class="ph${i < v.task.idx ? ' d' : i === v.task.idx ? ' on' : ''}">${i < v.task.idx ? '✓ ' : ''}${l}</span>`).join('')}</div>` : ''}</div>${land && !wide ? '' : `<div class="ctl-slot">${ctl}</div>`}</div>
       <div class="rcol"><div class="boardwrap" id="boardbox">${boardHTML(v, s)}</div>${land && !wide ? `<div class="controls">${ctl}</div>` : ''}</div>${ov}</div>`;
-    if (land) { A.landSig = ''; A.boardSig = ''; updateLand(); }
+    if (land) { A.landSig = ''; A.staffSig = ''; updateLand(); }
   }
   function showMe(v) { return v.resolved ? '' : `<div class="row" style="justify-content:center;margin-top:6px"><button class="btn sm ghost" data-act="reveal">Show me</button></div>`; }
   function micRow(v) {
@@ -468,7 +480,7 @@
     const el = $('#landpanel');
     if (el && p.sig !== A.landSig) { A.landSig = p.sig; el.innerHTML = p.html; const sub = $('.prompt .sub'), sn = s.landSnapshot(); if (sub && sn && sn.loop) sub.textContent = sn.loop.pl.label + ' \u00B7 ' + sn.loop.pl.shapeLabel; }
     const bb = $('#boardbox');
-    if (bb && p.boardSig !== A.boardSig) { A.boardSig = p.boardSig; bb.innerHTML = landBoard(s); }
+    updateStaff(s);
   }
   function frame() {
     A.raf = null;

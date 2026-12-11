@@ -65,7 +65,10 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   };
   const POOLS_MINOR_V = [['7b9'], ['7b9', '7', '7b13'], ['7b9', '7alt', '7b13']];
 
-  function chordName(root, q) { return CT.pcName(root, 'major') + QUAL[q].sfx; }
+  const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+  let sharpKey = false; // set per loop from the key signature
+  function chordName(root, q) { return (sharpKey ? SHARP_NAMES : FLAT_NAMES)[mod(root, 12)] + QUAL[q].sfx; }
   function mkChord(keyPC, role, q, bars, land) {
     const root = mod(keyPC + ROMAN[role], 12), Q = QUAL[q];
     return { root, q, third: Q.third, fifth: Q.fifth, bars, land: !!land, role, roman: ROLE_NAME[role] + (q.startsWith('m') && role === role.toLowerCase() ? '' : ''), name: chordName(root, q) };
@@ -91,6 +94,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   function buildLoop(o) {
     const minor = o.quality === 'minor', rich = o.richness == null ? 1 : o.richness, v = o.variety == null ? 1 : o.variety;
     const sess = o.sess || {}; const key = o.key; let spec;
+    sharpKey = minor ? [7, 2, 9, 4, 11].indexOf(mod(key + 3, 12)) >= 0 : [7, 2, 9, 4, 11, 6].indexOf(mod(key, 12)) >= 0;
     const Q = (role, land) => qualityFor(role, minor, rich, v, sess, land);
     if (o.rung === 1) {
       const role = minor ? 'i' : 'I', b = o.loopBars || 4;

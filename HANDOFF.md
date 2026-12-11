@@ -5,6 +5,7 @@ Single-file iPhone web app (dark UI) for drilling 3rds and 5ths inside CAGED sha
 ## Design (locked)
 - Title screen: pick a pathway, Screen or Guitar. Home, Free and Settings show only that pathway. Switch from the home header or Settings.
 - Every step has a first-time-user instruction (`how` in 05_program.js), shown on the home card, the step sheet and as a help line in each prompt.
+- Guitar pathway shows no fretboard: landing drills use a scrolling slash-chart staff (chord symbols above, coloured R/3/5 target badges on the landing beat, fixed green playhead) and the next loop is built at the start of the current one so upcoming chords are always visible. Play/sweep prompts show a one-bar staff card with the chord symbol and the asked degree; the answer note name appears after the prompt resolves. Find, then play keeps the fretboard for its tap phase. Chord symbols are spelled with sharps in sharp keys.
 - Sessions are counted in prompts (10/20/30/40/50, default 20) on both pathways. No minute-based sessions. Note-timing rules stay.
 - Shapes in order: C, A, C+A; G, E, G+E; D, D+E. Blends use the union window. Keys avoid open strings. Hidden open-position mode in Settings > Advanced.
 - Acoustic ceiling fret 12, electric 15. Major, minor or mix.
