@@ -44,6 +44,7 @@
       A.ctx = new AC({ latencyHint: 'interactive' });
       A.mic = new CT.MicInput(A.ctx, () => A.settings);
       A.band = new CT.Band(A.ctx);
+      A.fret = new CT.FretSound(A.ctx);
     }
     if (A.ctx.state !== 'running') { try { A.ctx.resume(); } catch (e) { } }
   }
@@ -267,7 +268,7 @@
       <div class="field"><label>Key order</label>${seg('set', 'keyOrder', [['random', 'Random'], ['fifths', 'Circle of 5ths'], ['chromatic', 'Chromatic']], st.keyOrder)}</div>
       ${sw('showRoots', 'Show roots as anchors', 'Roots appear on the diagram while you hunt for 3rds and 5ths')}
       <div class="field"><label>Shape diagram</label>${seg('set', 'shapeDiagram', [['always', 'Always'], ['after', 'After answer'], ['off', 'Off']], st.shapeDiagram)}</div>
-      ${sw('countIn', 'Count-in bar before backing tracks')}${sw('metronomeCall', 'Metronome click during guitar prompts')}${sw('wakeLock', 'Keep the screen awake in sessions')}</div>`;
+      ${sw('fretSound', 'Fret sounds', 'Tapping a fret on the diagram plays its note')}${sw('countIn', 'Count-in bar before backing tracks')}${sw('metronomeCall', 'Metronome click during guitar prompts')}${sw('wakeLock', 'Keep the screen awake in sessions')}</div>`;
     h += `<h2>Mastery</h2><div class="card">${range('accPct', 'Accuracy needed', 70, 100, 1, RANGEFMT.accPct)}${range('speedMs', 'Response time per target', 1000, 4000, 100, RANGEFMT.speedMs)}
       <div class="field"><label>Clean sessions in a row</label>${seg('set', 'sessionsNeeded', [[1, '1'], [2, '2'], [3, '3']], st.sessionsNeeded)}</div>
       <div class="field"><label>Keys per session</label>${seg('set', 'minKeys', [[1, '1'], [2, '2'], [3, '3'], [4, '4']], st.minKeys)}</div>
@@ -803,7 +804,10 @@
   }
   function onPointer(e) {
     const hit = e.target.closest && e.target.closest('.hit'); if (!hit || !A.session) return;
-    e.preventDefault(); A.session.tap(+hit.dataset.s, +hit.dataset.f);
+    e.preventDefault();
+    // sound first so the note starts as the finger lands; right and wrong taps both play
+    if (A.settings.fretSound && A.fret) A.fret.play(+hit.dataset.s, +hit.dataset.f);
+    A.session.tap(+hit.dataset.s, +hit.dataset.f);
   }
   function init() {
     A.settings = CT.settings(); applyTheme();

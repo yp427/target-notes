@@ -38,7 +38,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     keysWithMic: 'quiet',    // quiet | on | off
     micOffsetMs: 0, gate: 0.006, calibrated: false, micSens: 'normal', playRms: 0,
     unlockAll: false, wakeLock: true, openMode: false, countIn: true,
-    metronomeCall: false,
+    metronomeCall: false, fretSound: true,
     shapeDiagram: 'always',  // always | after | off: the CAGED shape diagram on prompts
     theme: 'dark'            // dark | light | auto (follows the system)
   };
