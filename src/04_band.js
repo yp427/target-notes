@@ -157,7 +157,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   }
 
   // ---------------------------------------------------------------- ride samples
-  // Rendered once into buffers from measurements of a dark 22" medium ride (Yash's reference):
+  // Rendered once into buffers from measurements of a dark 22" medium ride (reference recording):
   // medium stroke is broad and flat from about 1.4 to 5.6 kHz with a low wash near 400 Hz, takes
   // about 15 ms to bloom, holds its body, and loses the top end above 9 kHz within about 0.15 s.
   // The bell is a few strong tones between 1.7 and 3.9 kHz that ring longer.
@@ -170,24 +170,40 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     const sr = ctx.sampleRate, sec = kind === 'bell' ? 2.6 : 2.2, len = Math.floor(sr * sec), buf = ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
     let rs = (seed * 2654435761) >>> 0; const R = () => { rs ^= rs << 13; rs >>>= 0; rs ^= rs >>> 17; rs ^= rs << 5; rs >>>= 0; return rs / 4294967296; };
     const db = x => Math.pow(10, x / 20);
-    const bands = kind === 'bell'
+    const PT = kind === 'stick' ? Math.pow(2, 3 / 12) : 1;   // stick ride tuned 3 semitones above the reference
+    const bands = kind === 'stick'
+      ? [[432, 10, 0, 1.0], [640, 2.6, -12, 0.5], [1500, 0.9, -14, 0.55], [3200, 0.9, -10, 0.42], [6000, 1.0, -11, 0.22], [8500, 1.0, -16, 0.08], [12000, 0.8, -7, 0.035]]
+      : kind === 'bell'
       ? [[450, 1.5, -20, 0.9], [1500, 1.0, -22, 0.7], [3000, 1.0, -12, 0.5], [6000, 1.0, -24, 0.2]]
       : [[440, 3.2, -3, 1.4], [1500, 0.9, -9, 0.95], [3200, 0.9, -6, 0.62], [6000, 1.0, -9, 0.27], [10500, 0.9, -11, 0.06]];
     const parts = kind === 'bell'
       ? [[1674, -12, 1.6], [1981, -8, 1.8], [2579, 0, 1.5], [3106, -1, 1.3], [3908, -7, 0.9], [5146, -14, 0.5]]
       : [[1949, -4, 1.0], [2099, -5, 0.9], [2299, -6, 0.9], [2627, -6, 0.8], [3085, -2, 0.75], [3295, -3, 0.7], [4247, 0, 0.55], [5313, -8, 0.4], [6541, -6, 0.3], [7101, -7, 0.25]];
-    const partGain = kind === 'bell' ? 0.5 : 0.07;
-    const F = bands.map(b => Object.assign(bp(sr, b[0] * (0.97 + 0.06 * R()), b[1]), { e: db(b[2]) * 3, k: Math.exp(-1 / (sr * b[3] * (0.9 + 0.2 * R()))) }));
+    const partGain = kind === 'bell' ? 0.5 : (kind === 'stick' ? 0.1 : 0.07);
+    const F = bands.map(b => Object.assign(bp(sr, Math.min(b[0] * PT, sr * 0.45) * (0.97 + 0.06 * R()), b[1]), { e: db(b[2]) * 3, k: Math.exp(-1 / (sr * b[3] * (0.9 + 0.2 * R()))) }));
     // partials as rotating phasors with per-sample decay, so the loop needs no sin/exp calls
-    const P = parts.map(p => { const w = 2 * Math.PI * p[0] * (0.99 + 0.02 * R()) / sr, ph = R() * 6.283, a = db(p[1]) * partGain;
+    const P = parts.map(p => { const w = 2 * Math.PI * p[0] * PT * (0.99 + 0.02 * R()) / sr, ph = R() * 6.283, a = db(p[1]) * partGain;
       return { c: Math.cos(w), s: Math.sin(w), re: a * Math.cos(ph), im: a * Math.sin(ph), k: Math.exp(-1 / (sr * p[2] * (0.85 + 0.3 * R()))) }; });
-    const ka = Math.exp(-1 / (sr * (kind === 'bell' ? 0.003 : 0.006)));
+    const ka = Math.exp(-1 / (sr * (kind === 'bell' ? 0.003 : (kind === 'stick' ? 0.007 : 0.006))));
     let pk = 0, att = 1;
     for (let i = 0; i < len; i++) {
       const n = R() * 2 - 1; let v = 0;
       for (let j = 0; j < F.length; j++) { const f = F[j]; v += bpRun(f, n) * f.e; f.e *= f.k; }
       for (let j = 0; j < P.length; j++) { const q = P[j], re = q.re * q.c - q.im * q.s; q.im = (q.re * q.s + q.im * q.c) * q.k; q.re = re * q.k; v += q.im; }
       v *= 1 - att; att *= ka; d[i] = v; const a = v < 0 ? -v : v; if (a > pk) pk = a;
+    }
+    if (kind === 'stick') {
+      // a little definition on top of the wash: a quiet bell-tone ping and a short stick tick
+      const ping = [[1981, 0.5], [2579, 1], [3106, 0.8], [3908, 0.35]].map(q => ({ w: 2 * Math.PI * q[0] * PT * (0.995 + 0.01 * R()) / sr, a: q[1], ph: R() * 6.283 }));
+      const tick = bp(sr, 4300 * PT, 1.3), kp = Math.exp(-1 / (sr * 0.32)), kt = Math.exp(-1 / (sr * 0.005)), kr = Math.exp(-1 / (sr * 0.0012));
+      const PING = pk * 0.18, TICK = pk * 1.3;
+      let ep = 1, et = 1, er = 1;
+      for (let i = 0; i < len && ep > 1e-4; i++) {
+        let pv = 0; for (const q of ping) pv += Math.sin(q.ph + q.w * i) * q.a;
+        const tv = bpRun(tick, R() * 2 - 1);
+        d[i] += (1 - er) * (pv * PING * ep + tv * TICK * et); ep *= kp; et *= kt; er *= kr;
+      }
+      pk = 0; for (let i = 0; i < len; i++) { const a = d[i] < 0 ? -d[i] : d[i]; if (a > pk) pk = a; }
     }
     const fade = Math.floor(sr * 0.05);
     for (let i = 0; i < len; i++) { d[i] /= pk; if (i > len - fade) d[i] *= (len - i) / fade; }
@@ -318,16 +334,17 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     rideBufs() {
       if (!this._ride || this._ride.sr !== this.ctx.sampleRate) {
         const c = this.ctx;
-        this._ride = { sr: c.sampleRate, med: [1, 2, 3, 4].map(k => rideBuffer(c, 'med', k)), bell: [5, 6].map(k => rideBuffer(c, 'bell', k)) };
+        this._ride = { sr: c.sampleRate, med: [1, 2, 3, 4].map(k => rideBuffer(c, 'med', k)), stick: [7, 8, 9, 10].map(k => rideBuffer(c, 'stick', k)) };
       }
       return this._ride;
     }
-    ride(t, v, bell) {
-      // softer strokes are darker; each hit picks one of a few rendered variations
-      const c = this.ctx, R = this.rideBufs(), set = bell ? R.bell : R.med;
+    ride(t, v, soft) {
+      // soft = the darker, washier stroke chosen as the brush sound; otherwise the stick ride
+      // matched to his reference medium stroke. Each hit picks one of a few rendered variations.
+      const c = this.ctx, R = this.rideBufs(), set = soft ? R.med : R.stick;
       const s = c.createBufferSource(); s.buffer = set[Math.floor(Math.random() * set.length)];
-      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3800 + 4200 * v; lp.Q.value = 0.4;
-      const g = c.createGain(); g.gain.value = v * (bell ? 0.04 : 0.044);
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = soft ? 3800 + 4200 * v : 7000 + 9000 * v; lp.Q.value = 0.4;
+      const g = c.createGain(); g.gain.value = v * (soft ? 0.044 : 0.04);
       s.connect(lp); lp.connect(g); g.connect(this.drums); s.start(t);
     }
     crash(t, v) {
@@ -739,25 +756,23 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       // crash after a fill
       if (this.pendingCrash) { this.pendingCrash = false; this.jazzKick(T(0), 0.45); }
 
-      // ride (or brush taps): ding, ding-a, ding, ding-a with 2 and 4 accented. Hat 2 & 4 leaves the ride out.
+      // ride (brushes use the soft wash stroke in the same pattern): ding, ding-a, ding, ding-a with 2 and 4
+      // accented. Hat 2 & 4 leaves the ride out.
       if (!hat24) {
-        const hit = br ? (t, v) => this.brush(t, v) : (t, v) => this.ride(t, v);
+        const hit = (t, v) => this.ride(t, v, br);
         const rideV = [0.6, 0.8, 0.62, 0.82];
-        // the bell now and then: a downbeat here and there, more likely at the top of a phrase
-        const bellAt = br ? -1 : (chance(pos === 0 ? 0.22 : 0.08) ? pick([0, 0, 2, 3]) : -1);
-        for (let b = 0; b < 4; b++) { if (b === bellAt) this.ride(rideT(b), vary(rideV[b] * 0.9), true); else hit(rideT(b), vary(rideV[b])); }
+        for (let b = 0; b < 4; b++) hit(rideT(b), vary(rideV[b]));
         [1, 3].forEach(b => { if (!chance(0.08)) hit(rideT(b + off), vary(0.4, 0.12)); });
         [0, 2].forEach(b => { if (chance(0.12)) hit(rideT(b + off), vary(0.33, 0.12)); });
-        if (br) for (let b = 0; b < 4; b += 1) this.brushSweep(T(b) - 0.04, spb * 0.95, vary(b % 2 ? 0.95 : 0.75));
       }
 
       // hi-hat on 2 and 4 (a firmer chick when it carries the time alone), feathered bass drum on all four
       [1, 3].forEach(b => this.hat(T(b) + this.drift('hh', 0.0018), vary(hat24 ? 0.85 : 0.48, 0.08), false, true));
-      for (let b = 0; b < 4; b++) this.jazzKick(T(b) + this.drift('kick', 0.002), vary(br ? 0.06 : 0.085, 0.15) + (b === 0 ? 0.015 : 0));
+      for (let b = 0; b < 4; b++) this.jazzKick(T(b) + this.drift('kick', 0.002), vary(0.085, 0.15) + (b === 0 ? 0.015 : 0));
 
       // snare: quiet chatter on the swung eighths, sometimes answering the comping
       const snareT = b => T(b) + this.drift('sn', 0.0025) + gauss() * 0.002;
-      const tap = (b, v) => br ? this.brush(snareT(b), v * 1.2) : this.snare(snareT(b), v, v < 0.3);
+      const tap = (b, v) => this.snare(snareT(b), v, v < 0.3);
       for (let b = 0; b < 4; b++) {
         if (phraseEnd && b === 3) continue;
         if (chance(0.14)) tap(b + off, vary(0.13, 0.25));

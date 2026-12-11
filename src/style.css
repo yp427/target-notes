@@ -280,6 +280,12 @@ h2 .ic{display:inline-block;vertical-align:-2px;margin-right:2px}
 .howpic,.howboard{height:150px}
 .howpic,.howboard{height:auto;min-height:118px;width:100%}
 .howboard svg{width:100%!important;height:auto!important}
+/* Brand header: shown on the section screens (whenever the tab bar is). */
+#brand{flex:none;display:flex;align-items:center;padding:calc(var(--safe-t) + 12px) 16px 4px;color:#fff}
+#brand svg{height:22px;width:auto;display:block}
+#app:has(#tabs[hidden]) #brand{display:none}
+#app:not(:has(#tabs[hidden])) #view{padding-top:10px}
+.title h1.tlogo{margin:6px 0 10px;line-height:0;color:#fff}.title h1.tlogo svg{height:44px;width:auto;max-width:100%}
 /* band options pop-up */
 .so .so-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}.so .so-head h3{flex:1;margin:0}
 .so svg,.so-sum svg,.gearbtn svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
