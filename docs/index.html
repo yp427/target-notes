@@ -385,7 +385,7 @@ html.splash #splash{display:flex;position:fixed;inset:0;z-index:1000;background:
 #splash.out{opacity:0;pointer-events:none}
 .spl-in{display:flex;flex-direction:column;align-items:center;width:100%;padding:0 24px 6vh;box-sizing:border-box}
 .spl-mark{width:min(46vw,46vh,240px)}.spl-word{width:min(64vw,52vh,340px);margin-top:min(7vw,36px)}
-.spl-mark svg,.spl-word svg{display:block;width:100%;height:auto}
+.spl-mark svg,.spl-word svg{display:block;width:100%;height:auto}.spl-mark svg{fill:#3ddbb0}
 .spl-sub{margin-top:14px;color:rgba(255,255,255,.66);font:500 15px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,Segoe UI,Roboto,sans-serif;letter-spacing:.01em}
 </style>
 </head>
@@ -406,11 +406,11 @@ var cv=document.createElement('canvas'),cx=cv.getContext('2d');if(!cx||!window.P
 var PAD=0.12,dpr=Math.min(window.devicePixelRatio||1,2),cw=box.clientWidth||180,ch=cw*vb[3]/vb[2];
 var W=Math.round(cw*(1+2*PAD)*dpr),H=Math.round((ch+2*PAD*cw)*dpr),sc=cw*dpr/vb[2],pad=PAD*cw*dpr;
 cv.width=W;cv.height=H;cv.style.cssText='display:block;width:'+W/dpr+'px;height:'+H/dpr+'px;margin:'+(-PAD*cw)+'px';
-cx.setTransform(sc,0,0,sc,pad-vb[0]*sc,pad-vb[1]*sc);cx.fillStyle='#fff';cx.fill(new Path2D(pd));cx.setTransform(1,0,0,1,0,0);
+cx.setTransform(sc,0,0,sc,pad-vb[0]*sc,pad-vb[1]*sc);cx.fillStyle='#3ddbb0';cx.fill(new Path2D(pd));cx.setTransform(1,0,0,1,0,0);
 var src=cx.getImageData(0,0,W,H).data,N=W*H,A0=new Uint8ClampedArray(N);for(var i=0;i<N;i++)A0[i]=src[i*4+3];
-var img=cx.createImageData(W,H),o=img.data;for(i=0;i<N;i++){o[i*4]=o[i*4+1]=o[i*4+2]=255;}
+var img=cx.createImageData(W,H),o=img.data;for(i=0;i<N;i++){o[i*4]=61;o[i*4+1]=219;o[i*4+2]=176;}
 var L=W+H,TX=new Float32Array(L),TY=new Float32Array(L),R2=Math.SQRT1_2,S=Math.max(W,H);
-var START=150,RUN=2300,LAM=0.18*S,WID=0.22*S,AMP=0.032*S,span=(W+H)*R2,from=-1.6*WID,to=span+1.6*WID;
+var START=60,RUN=2950,LAM=0.2*S,WID=0.19*S,AMP=0.024*S,span=(W+H)*R2,from=-0.8*WID,to=span+0.8*WID;
 box.replaceChild(cv,svg);
 function frame(){if(window.tnSplash.done)return;var t=(performance.now()-START)/RUN;
 if(t>=0&&t<=1){var c=from+(to-from)*t,any=false;
