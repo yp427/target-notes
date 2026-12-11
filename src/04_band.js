@@ -156,10 +156,50 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     return best ? best.notes : [chord.root + 48];
   }
 
+  // ---------------------------------------------------------------- ride samples
+  // Rendered once into buffers from measurements of a dark 22" medium ride (Yash's reference):
+  // medium stroke is broad and flat from about 1.4 to 5.6 kHz with a low wash near 400 Hz, takes
+  // about 15 ms to bloom, holds its body, and loses the top end above 9 kHz within about 0.15 s.
+  // The bell is a few strong tones between 1.7 and 3.9 kHz that ring longer.
+  function bp(sr, fc, q) {
+    const w = 2 * Math.PI * fc / sr, al = Math.sin(w) / (2 * q), a0 = 1 + al;
+    return { b0: al / a0, b2: -al / a0, a1: -2 * Math.cos(w) / a0, a2: (1 - al) / a0, x1: 0, x2: 0, y1: 0, y2: 0 };
+  }
+  function bpRun(f, x) { const y = f.b0 * x + f.b2 * f.x2 - f.a1 * f.y1 - f.a2 * f.y2; f.x2 = f.x1; f.x1 = x; f.y2 = f.y1; f.y1 = y; return y; }
+  function rideBuffer(ctx, kind, seed) {
+    const sr = ctx.sampleRate, sec = kind === 'bell' ? 2.6 : 2.2, len = Math.floor(sr * sec), buf = ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
+    let rs = (seed * 2654435761) >>> 0; const R = () => { rs ^= rs << 13; rs >>>= 0; rs ^= rs >>> 17; rs ^= rs << 5; rs >>>= 0; return rs / 4294967296; };
+    const db = x => Math.pow(10, x / 20);
+    const bands = kind === 'bell'
+      ? [[450, 1.5, -20, 0.9], [1500, 1.0, -22, 0.7], [3000, 1.0, -12, 0.5], [6000, 1.0, -24, 0.2]]
+      : [[440, 3.2, -3, 1.4], [1500, 0.9, -9, 0.95], [3200, 0.9, -6, 0.62], [6000, 1.0, -9, 0.27], [10500, 0.9, -11, 0.06]];
+    const parts = kind === 'bell'
+      ? [[1674, -12, 1.6], [1981, -8, 1.8], [2579, 0, 1.5], [3106, -1, 1.3], [3908, -7, 0.9], [5146, -14, 0.5]]
+      : [[1949, -4, 1.0], [2099, -5, 0.9], [2299, -6, 0.9], [2627, -6, 0.8], [3085, -2, 0.75], [3295, -3, 0.7], [4247, 0, 0.55], [5313, -8, 0.4], [6541, -6, 0.3], [7101, -7, 0.25]];
+    const partGain = kind === 'bell' ? 0.5 : 0.07;
+    const F = bands.map(b => Object.assign(bp(sr, b[0] * (0.97 + 0.06 * R()), b[1]), { e: db(b[2]) * 3, k: Math.exp(-1 / (sr * b[3] * (0.9 + 0.2 * R()))) }));
+    // partials as rotating phasors with per-sample decay, so the loop needs no sin/exp calls
+    const P = parts.map(p => { const w = 2 * Math.PI * p[0] * (0.99 + 0.02 * R()) / sr, ph = R() * 6.283, a = db(p[1]) * partGain;
+      return { c: Math.cos(w), s: Math.sin(w), re: a * Math.cos(ph), im: a * Math.sin(ph), k: Math.exp(-1 / (sr * p[2] * (0.85 + 0.3 * R()))) }; });
+    const ka = Math.exp(-1 / (sr * (kind === 'bell' ? 0.003 : 0.006)));
+    let pk = 0, att = 1;
+    for (let i = 0; i < len; i++) {
+      const n = R() * 2 - 1; let v = 0;
+      for (let j = 0; j < F.length; j++) { const f = F[j]; v += bpRun(f, n) * f.e; f.e *= f.k; }
+      for (let j = 0; j < P.length; j++) { const q = P[j], re = q.re * q.c - q.im * q.s; q.im = (q.re * q.s + q.im * q.c) * q.k; q.re = re * q.k; v += q.im; }
+      v *= 1 - att; att *= ka; d[i] = v; const a = v < 0 ? -v : v; if (a > pk) pk = a;
+    }
+    const fade = Math.floor(sr * 0.05);
+    for (let i = 0; i < len; i++) { d[i] /= pk; if (i > len - fade) d[i] *= (len - i) / fade; }
+    return buf;
+  }
+
   // ---------------------------------------------------------------- band
   class Band {
     constructor(ctx) {
       this.ctx = ctx; this.noiseBuf = null; this.prevVoicing = null; this.out = null; this.cfg = null; this.form = 0;
+      // build the ride samples off the critical path (about 60 ms on a laptop)
+      if (typeof setTimeout !== 'undefined' && !(typeof OfflineAudioContext !== 'undefined' && ctx instanceof OfflineAudioContext)) setTimeout(() => { try { this.rideBufs(); } catch (e) { } }, 0);
     }
     makeNoise() {
       const c = this.ctx, len = c.sampleRate * 2, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
@@ -268,25 +308,20 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       f.type = 'highpass'; f.frequency.value = pedal ? 2800 : 4200; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = pedal ? 6500 : 8000;
       this.env(g, t, v * 0.28, 0.0015, d); n.connect(f); f.connect(lp); lp.connect(g); g.connect(this.drums);
     }
-    ride(t, v) {
-      // dark ride: lower inharmonic partials, rolled-off top, soft stick, and a faint rivet sizzle in the tail
-      const c = this.ctx, g = c.createGain(), end = t + 1.8;
-      // rounded attack and a small peak over the body, so the hit blooms instead of pinging
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.085, t + 0.009);
-      g.gain.exponentialRampToValueAtTime(v * 0.032, t + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, end);
-      g.connect(this.drums);
-      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3900 + 900 * v; lp.Q.value = 0.3; lp.connect(g);
-      const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1100; hp.connect(lp);
-      [1780, 2360, 2810, 3380, 3890, 4430].forEach((fr, i) => { const o = c.createOscillator(); o.type = 'square'; o.frequency.value = fr; const og = c.createGain(); og.gain.value = i < 3 ? 0.15 : 0.08; o.connect(og); og.connect(hp); o.start(t); o.stop(end); });
-      // stick
-      const n = this.noiseSrc(t, 0.04), nf = c.createBiquadFilter(), ng = c.createGain();
-      nf.type = 'bandpass'; nf.frequency.value = 2600 + 600 * v; nf.Q.value = 0.8;
-      this.env(ng, t, v * 0.035, 0.004, 0.03); n.connect(nf); nf.connect(ng); ng.connect(this.drums);
-      // sizzle
-      const z = this.noiseSrc(t, 1.4), zf = c.createBiquadFilter(), zg = c.createGain();
-      zf.type = 'bandpass'; zf.frequency.value = 5600; zf.Q.value = 0.8;
-      zg.gain.setValueAtTime(0.0001, t); zg.gain.linearRampToValueAtTime(v * 0.016, t + 0.05); zg.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
-      z.connect(zf); zf.connect(zg); zg.connect(this.drums);
+    rideBufs() {
+      if (!this._ride || this._ride.sr !== this.ctx.sampleRate) {
+        const c = this.ctx;
+        this._ride = { sr: c.sampleRate, med: [1, 2, 3, 4].map(k => rideBuffer(c, 'med', k)), bell: [5, 6].map(k => rideBuffer(c, 'bell', k)) };
+      }
+      return this._ride;
+    }
+    ride(t, v, bell) {
+      // softer strokes are darker; each hit picks one of a few rendered variations
+      const c = this.ctx, R = this.rideBufs(), set = bell ? R.bell : R.med;
+      const s = c.createBufferSource(); s.buffer = set[Math.floor(Math.random() * set.length)];
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3800 + 4200 * v; lp.Q.value = 0.4;
+      const g = c.createGain(); g.gain.value = v * (bell ? 0.04 : 0.044);
+      s.connect(lp); lp.connect(g); g.connect(this.drums); s.start(t);
     }
     crash(t, v) {
       const c = this.ctx, n = this.noiseSrc(t, 1.6), hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), g = c.createGain();
@@ -306,14 +341,14 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       // left-hand circle: a swell of filtered noise across the beat
       const c = this.ctx, n = this.noiseSrc(t, dur + 0.1), f = c.createBiquadFilter(), g = c.createGain();
       f.type = 'bandpass'; f.Q.value = 0.8; f.frequency.setValueAtTime(1800, t); f.frequency.linearRampToValueAtTime(2800, t + dur * 0.6); f.frequency.linearRampToValueAtTime(2100, t + dur);
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.007, t + dur * 0.55); g.gain.linearRampToValueAtTime(v * 0.0025, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.011, t + dur * 0.55); g.gain.linearRampToValueAtTime(v * 0.004, t + dur);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.08);
       n.connect(f); f.connect(g); g.connect(this.drums);
       if (this.roomIn) { const s = c.createGain(); s.gain.value = 2.2; g.connect(s); s.connect(this.roomIn); }
     }
     brush(t, v) {
       const c = this.ctx, n = this.noiseSrc(t, 0.4), f = c.createBiquadFilter(), g = c.createGain();
-      f.type = 'bandpass'; f.frequency.value = 3000; f.Q.value = 0.6; this.env(g, t, v * 0.016, 0.026, 0.16); n.connect(f); f.connect(g); g.connect(this.drums);
+      f.type = 'bandpass'; f.frequency.value = 3000; f.Q.value = 0.6; this.env(g, t, v * 0.026, 0.025, 0.16); n.connect(f); f.connect(g); g.connect(this.drums);
       if (this.roomIn) { const s = c.createGain(); s.gain.value = 2.2; g.connect(s); s.connect(this.roomIn); }
     }
     shaker(t, v) {
@@ -590,13 +625,15 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const vary = (v, sd) => clamp(v * dyn * (1 + gauss() * (sd || 0.07)), 0.02, 1);
 
       // crash after a fill
-      if (this.pendingCrash) { this.pendingCrash = false; if (!br) { this.crash(rideT(0), vary(0.32)); this.jazzKick(T(0), 0.5); } }
+      if (this.pendingCrash) { this.pendingCrash = false; this.jazzKick(T(0), 0.45); }
 
       // ride (or brush taps): ding, ding-a, ding, ding-a with 2 and 4 accented. Hat 2 & 4 leaves the ride out.
       if (!hat24) {
         const hit = br ? (t, v) => this.brush(t, v) : (t, v) => this.ride(t, v);
         const rideV = [0.6, 0.8, 0.62, 0.82];
-        for (let b = 0; b < 4; b++) hit(rideT(b), vary(rideV[b]));
+        // the bell now and then: a downbeat here and there, more likely at the top of a phrase
+        const bellAt = br ? -1 : (chance(pos === 0 ? 0.22 : 0.08) ? pick([0, 0, 2, 3]) : -1);
+        for (let b = 0; b < 4; b++) { if (b === bellAt) this.ride(rideT(b), vary(rideV[b] * 0.9), true); else hit(rideT(b), vary(rideV[b])); }
         [1, 3].forEach(b => { if (!chance(0.08)) hit(rideT(b + off), vary(0.4, 0.12)); });
         [0, 2].forEach(b => { if (chance(0.12)) hit(rideT(b + off), vary(0.33, 0.12)); });
         if (br) for (let b = 0; b < 4; b += 1) this.brushSweep(T(b) - 0.04, spb * 0.95, vary(b % 2 ? 0.95 : 0.75));
