@@ -131,6 +131,6 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const fmtDate = t => { const d = new Date(t); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
 
-  CT.ui = { $, $$, esc, DEGCOL, DEGHEX, boardSVG, staffStrip, staffCard, toneName, spell, boardOrient, fmtMs, pct, mmss, fmtDate, isLandscape };
+  CT.ui = { $, $$, esc, DEGCOL, DEGHEX, boardSVG, staffStrip, staffCard, toneName, spell, prettyChord, boardOrient, fmtMs, pct, mmss, fmtDate, isLandscape };
   if (typeof module !== 'undefined') module.exports = CT;
 })();

@@ -7,7 +7,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   const mod = (n, m) => ((n % m) + m) % m;
   const uid = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   const BLOCK = { degree: 3, name: 4, build: 2, sweep: 2, land: 2, task: 1 };
-  const KNOB = { tapFlash: 380, between: 520, playTimeout: 9000, sweepTimeout: 14000 };
+  // playTimeout: each play prompt gets 10 s, then it counts as a miss. hitNext: pause after a heard note before the next prompt.
+  const KNOB = { tapFlash: 380, between: 520, hitNext: 320, playTimeout: 10000, sweepTimeout: 14000 };
 
   function degPC(root, deg, chordOrQ) {
     if (deg === 'R') return mod(root, 12);
@@ -246,7 +247,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const p = this.prompt, pl = p.pl, spec = this.specOf(this.seg), v = this.view;
       v.pl = pl; v.deg = p.deg; v.phase = p.phase; v.targets = p.targets; v.found = Array.from(p.found); v.wrongCells = p.wrongCells;
       v.kind = spec.kind; v.mode = spec.mode; v.tone = p.tone || null; v.promptNo = this.segState[this.segIdx].n + 1;
-      v.feedback = null; v.selfGrade = false; v.listening = false; v.detected = v.detected || null; v.revealed = false;
+      v.feedback = null; v.playLimit = KNOB.playTimeout; v.selfGrade = false; v.listening = false; v.detected = v.detected || null; v.revealed = false;
       v.resolved = false;
       const q = pl.q, w = CT.degWord(p.deg, q), wp = CT.degWordPlural(p.deg, q);
       v.sub = pl.label + '  ·  ' + pl.shapeLabel;
@@ -270,7 +271,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     afterPromptShown() { /* hook */ }
     startPlayPhase() {
       const p = this.prompt; p.tPlay = nowMs(); p.wrongNotes = []; p.phase = 'play'; this.clockSync();
-      p.to = this.after(KNOB.playTimeout, () => { if (!p.resolved) this.finishPlay(false, null); });
+      p.to = this.after(KNOB.playTimeout, () => { if (!p.resolved) this.finishPlay(false, null, false, 'time'); });
     }
     clockSync() { if (this.env.ctx) this.clockOff = nowMs() - this.env.ctx.currentTime * 1000; }
     // ---- screen taps
@@ -358,13 +359,13 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       if (p.kind === 'degree' && p.phase === 'play') this.finishPlay(ok, Math.round(nowMs() - p.tPlay), true);
       else if (p.kind === 'sweep') this.sweepSelf(ok);
     }
-    finishPlay(ok, ms, self) {
+    finishPlay(ok, ms, self, why) {
       const p = this.prompt; if (!p || p.resolved) return;
       if (p.to) { clearTimeout(p.to); this.timers.delete(p.to); }
       const used = ms == null ? KNOB.playTimeout : ms;
       this.rec({ d: 'call', g: p.deg, c: ok ? 1 : 0, ms: used, e: (p.wrongNotes || []).length, n: 1, i: self ? 'self' : 'mic', p: (p.wrongNotes || []).length ? p.wrongNotes : undefined, bo: this.specOf(this.seg).mode === 'both' ? 1 : undefined });
       this.view.revealed = !ok; this.view.found = ok ? [] : p.targets.map(t => t.s + ':' + t.f);
-      this.resolve(ok, ok ? (used / 1000).toFixed(1) + ' s' : this.inputMode === 'off' ? 'Not scored' : 'Not heard in time', used);
+      this.resolve(ok, ok ? (used / 1000).toFixed(1) + ' s' : this.inputMode === 'off' ? 'Not scored' : why === 'time' ? 'Time’s up' : ms == null ? 'Shown' : 'Missed', used, ok);
     }
     // ---- sweeps
     sweepNote(n, tPerf) {
@@ -387,14 +388,14 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       p.seqIdx = 0; p.sweepErr = 0; p.sweepT = nowMs(); p.noteMs = [];
       this.clockSync(); this.setView();
     }
-    resolve(ok, text, ms) {
+    resolve(ok, text, ms, fast) {
       const p = this.prompt; p.resolved = true; p.phase = 'result';
       const ss = this.segState[this.segIdx]; ss.n++;
       this.view.feedback = { ok, text, ms }; this.view.resolved = true; this.view.phase = 'result';
       this.view.revealed = this.view.revealed || !ok; this.view.found = ok && p.kind !== 'name' && p.kind !== 'sweep' ? p.targets.map(t => t.s + ':' + t.f) : this.view.found;
       if (!ok && p.kind !== 'sweep') this.view.found = p.targets.map(t => t.s + ':' + t.f);
       this.emit(); this.persistSoft();
-      this.after(ok ? KNOB.between : KNOB.between + 700, () => { this.view.revealed = false; this.newPrompt(); });
+      this.after(ok ? (fast ? KNOB.hitNext : KNOB.between) : KNOB.between + 700, () => { this.view.revealed = false; this.newPrompt(); });
     }
     persistSoft() { const ss = this.segState[this.segIdx]; if (ss.n % 3 === 0) this.persist(); }
 

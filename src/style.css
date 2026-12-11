@@ -286,3 +286,21 @@ h2 .ic{display:inline-block;vertical-align:-2px;margin-right:2px}
 #app:has(#tabs[hidden]) #brand{display:none}
 #app:not(:has(#tabs[hidden])) #view{padding-top:10px}
 .title h1.tlogo{margin:6px 0 10px;line-height:0;color:#fff}.title h1.tlogo svg{height:44px;width:auto;max-width:100%}
+/* play prompt: chord > degree = note */
+.pgoal{display:flex;justify-content:center;align-items:center;gap:8px;margin:2px 0 6px}
+.pchord{flex:none;display:flex;flex-direction:column;align-items:center;min-width:64px}
+.pchord b{font-size:52px;font-weight:800;line-height:1;letter-spacing:-.03em}
+.pchord span{font-size:13px;color:var(--dim);font-weight:600;margin-top:4px}
+.pop{font-size:30px;font-weight:700;color:var(--dim)}
+.pdeg{position:relative;display:flex;flex-direction:column;align-items:center}
+.psec{position:absolute;bottom:-20px;font-size:13px;font-weight:700;color:var(--dim);font-variant-numeric:tabular-nums}
+.psec.low{color:var(--bad)}
+.pnote{flex:none;width:76px;height:76px;border-radius:18px;border:2px dashed var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--dim);transition:background .12s,border-color .12s}
+.pnote .q{font-size:30px;font-weight:800;line-height:1;margin-top:2px}
+.pnote b{font-size:34px;font-weight:800;line-height:1}
+.pnote.ok{border:2px solid var(--good);background:rgba(61,219,176,.14);color:var(--good);animation:pnpop .22s ease-out}
+.pnote.bad{border:2px solid var(--bad);background:rgba(255,107,122,.12);color:var(--bad)}
+.pnote .ic{margin-top:4px}
+@keyframes pnpop{0%{transform:scale(.86)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+.pshape{display:flex;justify-content:center;align-items:center;gap:6px;margin:26px 0 4px;color:var(--dim);font-size:14px;font-weight:600}
+.pshape b{color:var(--text);font-size:18px}
