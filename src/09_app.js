@@ -20,6 +20,15 @@
     for (let i = 0; i < p.length - 1; i++) o = o[p[i]];
     o[p[p.length - 1]] = val; CT.saveSettings(A.settings);
   }
+  // Theme: data-theme on <html> switches the CSS variables (the inline head script does the same before first paint)
+  const lightMQ = window.matchMedia ? matchMedia('(prefers-color-scheme: light)') : null;
+  function applyTheme() {
+    const t = A.settings.theme || 'dark', light = t === 'light' || (t === 'auto' && !!lightMQ && lightMQ.matches);
+    document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
+    const tc = document.getElementById('themecolor'); if (tc) tc.setAttribute('content', light ? '#f5f1e8' : '#0a0c0f');
+    const sb = document.getElementById('statusbar'); if (sb) sb.setAttribute('content', light ? 'default' : 'black-translucent');
+  }
+  if (lightMQ) { const f = () => { if (A.settings.theme === 'auto') applyTheme(); }; if (lightMQ.addEventListener) lightMQ.addEventListener('change', f); else if (lightMQ.addListener) lightMQ.addListener(f); }
   const getS = path => path.split('.').reduce((o, k) => o[k], A.settings);
   const chip = (act, attrs, label, on, extra) => `<button class="chip${on ? ' on' : ''}${extra || ''}" data-act="${act}" ${attrs}>${label}</button>`;
   const seg = (act, key, opts, cur) => `<div class="seg">${opts.map(o => `<button class="${String(o[0]) === String(cur) ? 'on' : ''}" data-act="${act}" data-k="${key}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>`;
@@ -205,10 +214,10 @@
     const W = 320, H = 72, pad = 6, n = series.length, maxN = Math.max.apply(null, series.map(s => s.n));
     const x = i => pad + (W - 2 * pad) * (n === 1 ? 0.5 : i / (n - 1));
     let g = '';
-    series.forEach((s, i) => { const bh = Math.max(2, (s.n / maxN) * 22); g += `<rect x="${x(i) - 4}" y="${H - bh - 2}" width="8" height="${bh}" rx="2" fill="#1e2832"/>`; });
+    series.forEach((s, i) => { const bh = Math.max(2, (s.n / maxN) * 22); g += `<rect x="${x(i) - 4}" y="${H - bh - 2}" width="8" height="${bh}" rx="2" fill="var(--sv-spark)"/>`; });
     const pts = series.map((s, i) => s.acc == null ? null : [x(i), pad + (1 - Math.max(0, (s.acc - 0.5) / 0.5)) * (H - 2 * pad - 8)]).filter(Boolean);
-    g += `<polyline fill="none" stroke="#3ddbb0" stroke-width="2.2" stroke-linejoin="round" points="${pts.map(p => p.join(',')).join(' ')}"/>`;
-    pts.forEach(p => { g += `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#3ddbb0"/>`; });
+    g += `<polyline fill="none" stroke="var(--acc)" stroke-width="2.2" stroke-linejoin="round" points="${pts.map(p => p.join(',')).join(' ')}"/>`;
+    pts.forEach(p => { g += `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="var(--acc)"/>`; });
     return `<svg class="spark" viewBox="0 0 ${W} ${H}">${g}</svg><div class="small">Line: accuracy per day (50 to 100%). Bars: attempts.</div>`;
   }
   function logHTML() {
@@ -246,6 +255,7 @@
   function settingsHTML() {
     const st = A.settings; let h = `<h1>Settings</h1><div class="sub">${CT.store.ok() ? 'Saved on this device' : 'Storage is blocked here. Export your data to keep it.'}</div>`;
     h += `<h2>Pathway</h2><div class="card"><div class="row"><div class="grow"><b>${PATHS[A.pathway || 'screen'].name}</b><div class="small">${PATHS[A.pathway || 'screen'].line}</div></div><button class="btn sm" data-act="change-path">Switch</button></div></div>`;
+    h += `<h2>Appearance</h2><div class="card"><div class="field" style="margin:0"><label>Theme</label>${seg('set', 'theme', [['dark', 'Dark'], ['light', 'Light'], ['auto', 'Auto']], st.theme)}</div></div>`;
     h += `<h2>Instrument</h2><div class="card"><div class="field" style="margin-top:0"><label>Guitar</label>${seg('set', 'instrument', [['acoustic', 'Acoustic'], ['electric', 'Electric']], st.instrument)}</div><div class="small">Acoustic keeps every position at or below fret ${st.acousticLimit}. Electric goes up to fret ${st.electricLimit}. Positions that touch open strings are left out.</div>${range('electricLimit', 'Electric highest fret', 12, 22, 1)}</div>`;
     h += `<h2>Listening</h2><div class="card">${micReady() ? '' : `<div class="notice">${MIC_NOTE}</div>`}
       <button class="btn block" data-act="calibrate">Calibrate microphone</button><div class="small" style="margin-top:8px">${st.calibrated ? 'Calibrated. Use headphones for the backing track so the mic hears only your guitar.' : 'Run the calibration once, with the guitar plugged in or the phone near the guitar.'}</div>
@@ -688,7 +698,7 @@
     if (act.startsWith('so-') && CT.styleUI.click(act, el, styleAPI)) return;
     switch (act) {
       case 'tab': A.tab = d.v; render(); break;
-      case 'set': { const v = parseV(d.v); setS(d.k, v); if (d.k === 'micSens' && A.mic) A.mic.refreshGate(); if (d.k === 'quality' || d.k === 'input' || d.k === 'style') { render(); } else render(); break; }
+      case 'set': { const v = parseV(d.v); setS(d.k, v); if (d.k === 'theme') applyTheme(); if (d.k === 'micSens' && A.mic) A.mic.refreshGate(); if (d.k === 'quality' || d.k === 'input' || d.k === 'style') { render(); } else render(); break; }
       case 'pick-path': A.pathway = d.v; setS('pathway', d.v); A.tab = 'practice'; A.free.drill = null; render(); $('#view').scrollTop = 0; break;
       case 'change-path': A.pathway = null; A.sheet = null; renderSheet(); render(); break;
       case 'toggle': setS(d.k, !getS(d.k)); if (A.sheet) renderSheet(); render(); break;
@@ -733,7 +743,7 @@
       case 'export-json': { const t = CT.exportAll(); if (!download('targetnote-export.json', t, 'application/json')) showSheet({ type: 'text', title: 'Export', sub: 'Copy this and keep it somewhere safe.', text: t, readonly: true, filename: 'targetnote-export.json' }); else showSheet({ type: 'text', title: 'Export', sub: 'Saved as a file. The text is here too, if you want to copy it.', text: t, readonly: true, filename: 'targetnote-export.json' }); break; }
       case 'export-csv': { const t = CT.exportCSV(); showSheet({ type: 'text', title: 'CSV export', sub: 'One row per attempt.', text: t, readonly: true, filename: 'targetnote-log.csv' }); break; }
       case 'import': showSheet({ type: 'text', title: 'Import', sub: 'Paste a targetnote JSON export. It replaces what is here.', text: '', import: true }); break;
-      case 'do-import': { try { CT.importAll($('#txt').value); A.settings = CT.settings(); A.sheet = null; renderSheet(); render(); } catch (err) { alert('Could not import: ' + err.message); } break; }
+      case 'do-import': { try { CT.importAll($('#txt').value); A.settings = CT.settings(); applyTheme(); A.sheet = null; renderSheet(); render(); } catch (err) { alert('Could not import: ' + err.message); } break; }
       case 'copy-txt': { const t = $('#txt'); t.select(); try { document.execCommand('copy'); } catch (er) { } if (navigator.clipboard) navigator.clipboard.writeText(t.value).catch(() => { }); break; }
       case 'save-txt': download(d.name, $('#txt').value); break;
       case 'wipe': showSheet({ type: 'confirm', title: 'Erase everything?', sub: 'Log, sessions, progress and tempo levels are removed. Settings stay.', label: 'Erase all data', act: 'do-wipe' }); break;
@@ -800,7 +810,7 @@
     A.session.tap(+hit.dataset.s, +hit.dataset.f);
   }
   function init() {
-    A.settings = CT.settings();
+    A.settings = CT.settings(); applyTheme();
     document.addEventListener('click', onClick); document.addEventListener('input', onInput);
     document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.act) CT.styleUI.change(e.target, styleAPI); });
     document.addEventListener('pointerdown', onPointer, { passive: false });
