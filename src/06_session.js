@@ -449,7 +449,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       if (micMode && st.keysWithMic === 'quiet') keysGain = 0.4; if (micMode && st.keysWithMic === 'off') keysGain = 0;
       const band = env.band; band.open({ style, levels: st.levels, mute: st.mute, brightness: st.brightness, reverb: st.reverb, vinyl: st.vinyl, keysGain, variety: L.variety });
       band.form = Math.floor(Math.random() * 4);
-      if (micMode && env.mic) env.mic.setMinGate(st.bleedRms ? st.bleedRms * 2.5 : 0);
+      if (micMode && env.mic) env.mic.setMinGate(CT.bleedGate(st));
       L.running = true; L.events = []; L.bars = []; L.evalQ = []; L.ask = null; L.curLoop = null; L.nextLoop = null; L.prevLoop = null; L.curPl = isResume ? L.curPl : null;
       L.nextBarT = ctx.currentTime + 0.35; L.countIn = this.settings.countIn; L.barCounter = 0; L.loopStartBar = 0; L.loopBarIdx = 0;
       L.curLoop = this.buildLoopFor(L.loopIdx);

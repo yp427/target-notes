@@ -36,7 +36,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     mute: { drums: false, bass: false, keys: false },
     swing: -1, tempoAdj: 0, brightness: 0.6, reverb: 0.35, vinyl: true, richness: 1,
     keysWithMic: 'quiet',    // quiet | on | off
-    micOffsetMs: 0, gate: 0.02, calibrated: false,
+    micOffsetMs: 0, gate: 0.006, calibrated: false, micSens: 'normal', playRms: 0,
     unlockAll: false, wakeLock: true, openMode: false, countIn: true,
     metronomeCall: false
   };
@@ -44,6 +44,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     const s = get('settings', {});
     // v2: sessions are counted in prompts, not minutes (note timing rules unchanged), and every session defaults to 20
     if (!s.v2) { delete s.packetMin; delete s.screenCount; s.promptCount = 20; s.metronomeCall = false; s.v2 = true; set('settings', s); }
+    // v3: mic gate rework. Old gates (default 20, calibrated min 12) were too high for a phone mic; lower them and ask for a fresh calibration
+    if (!s.v3) { if (typeof s.gate === 'number') s.gate = Math.min(s.gate, 0.006); if (s.calibrated) s.calibrated = false; s.v3 = true; set('settings', s); }
     const out = JSON.parse(JSON.stringify(DEFAULTS));
     for (const k in s) {
       if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k]) && out[k] && typeof out[k] === 'object') Object.assign(out[k], s[k]);
