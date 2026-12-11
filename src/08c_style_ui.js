@@ -54,7 +54,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     const sh = api.sheet(); if (!sh || sh.type !== 'style') return false;
     const id = sh.style, d = el.dataset;
     if (act === 'so-style') { sh.style = d.v; api.setStyle(d.v); if (api.demoOn()) { api.demo(false); api.demo(true); } }
-    else if (act === 'so-set') CT.setStyleOpt(id, d.k, d.v);
+    else if (act === 'so-set') { CT.setStyleOpt(id, d.k, d.v); if (d.k === 'comp' && d.v === 'guitar' && api.warmGuitar) api.warmGuitar(); }
     else if (act === 'so-tog') CT.setStyleOpt(id, d.k, !CT.styleOpts(id)[d.k]);
     else if (act === 'so-restore') CT.resetStyleOpts(id);
     else if (act === 'so-bpm-reset') { CT.resetStyleTempo(id); api.tempoChanged(); }

@@ -247,15 +247,15 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       this.keysIn = c.createGain(); this.keysIn.connect(lp); lp.connect(trem); trem.connect(keysLevel);
       const conv = c.createConvolver(); conv.buffer = this.ir; const wet = c.createGain(); wet.gain.value = st.wet * (cfg.reverb / 0.35);
       trem.connect(conv); conv.connect(wet); wet.connect(master);
-      // comping guitar: hollow-body archtop, neck pickup, tone rolled off (voiced from Yash's reference:
-      // energy sits at 80 to 320 Hz, about -27 dB by 1 kHz, -35 dB by 3 kHz). Same level control (and mic
-      // ducking) as the keys, no tremolo, and a generous reverb send so it sits back in the mix.
-      const GT = { jazz: 2600, lofi: 2300, rnb: 2800, funk: 4200 }[cfg.style] || 2600;
-      const ghp = c.createBiquadFilter(); ghp.type = 'highpass'; ghp.frequency.value = 60; ghp.Q.value = 0.5;
-      const glp = c.createBiquadFilter(); glp.type = 'lowpass'; glp.frequency.value = GT * (0.75 + 0.4 * cfg.brightness); glp.Q.value = 0.5;
-      const body = c.createBiquadFilter(); body.type = 'peaking'; body.frequency.value = 180; body.Q.value = 0.9; body.gain.value = 2;
-      this.gtrIn = c.createGain(); this.gtrDry = keysLevel; this.gtrIn.connect(ghp); ghp.connect(body); body.connect(glp); glp.connect(keysLevel);
-      const gs = c.createGain(); gs.gain.value = 1.3; glp.connect(gs); gs.connect(conv);
+      // comping guitar: recorded archtop pickup samples (Shinyguitar), darkened toward Yash's reference
+      // (energy at 80 to 320 Hz, about -27 dB by 1 kHz with a small lift near 1.7 kHz). Funk stays brighter.
+      // Same level control (and mic ducking) as the keys, no tremolo, generous reverb to sit back in the mix.
+      const funkG = cfg.style === 'funk', GT = { jazz: 1000, lofi: 900, rnb: 1150, funk: 3200 }[cfg.style] || 1100;
+      const gf = (type, f, q, gain) => { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; if (gain != null) n.gain.value = gain; return n; };
+      const gchain = [gf('highpass', 60, 0.5), gf('lowshelf', 180, 0.7, funkG ? 0 : 5), gf('peaking', 550, 0.8, funkG ? 0 : -7),
+        gf('lowpass', GT * (0.75 + 0.4 * cfg.brightness), 0.5), gf('peaking', 1700, 1.2, funkG ? 0 : 6)];
+      this.gtrIn = c.createGain(); let gn = this.gtrIn; gchain.forEach(n => { gn.connect(n); gn = n; }); gn.connect(keysLevel);
+      const gs = c.createGain(); gs.gain.value = 1.3; gn.connect(gs); gs.connect(conv);
       const dr = c.createGain(); dr.gain.value = 0.12; this.drums.connect(dr); dr.connect(conv);
       this.roomIn = null;
       if (st.room) {
@@ -280,10 +280,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       this.barNo = 0; this.brushes = null; this.walkFeel = null; this.sprinkled = false; this.bassPrev = null; this.bassPlanned = null;
       this.drifts = {}; this.lastCell = -1; this.pendingCrash = false;
       this.feelBar = 0; this.drumBar = 0; this.funkKicks = null; this.motif = null; this.motifLeft = 0; this.prevShell = null; this.gPlay = 0; this.gRest = 0; this.compCell = null; this.opts = this.readOpts();
-      // render the guitar's notes ahead of time, a few per tick, so the first chords don't stall the scheduler
-      if (this.opts.comp === 'guitar' && typeof setTimeout !== 'undefined' && !(typeof OfflineAudioContext !== 'undefined' && c instanceof OfflineAudioContext)) {
-        let m = this.style.id === 'funk' ? 52 : 40; const top = m + 28; const warm = () => { if (m <= top) { this.gtrBuf(m++); setTimeout(warm, 20); } }; setTimeout(warm, 0);
-      }
+      // fetch the guitar samples the first time a style asks for them; the keys cover until they arrive
+      if (this.opts.comp === 'guitar' && CT.loadGuitar) CT.loadGuitar(c).catch(() => { });
       if (st.vinyl && cfg.vinyl) {
         const n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true;
         const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2800; bp.Q.value = 0.4;
@@ -429,7 +427,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     }
     chordHit(t, chord, dur, vel, o) {
       o = o || {};
-      if (this.opts && this.opts.comp === 'guitar') return this.strum(t, o.shell || this.shellVoicing(chord, dur), dur, vel, o);
+      if (this.opts && this.opts.comp === 'guitar' && CT.gtrSamples && CT.gtrSamples()) return this.strum(t, o.shell || this.shellVoicing(chord, dur), dur, vel, o);
       const notes = voicing(chord, this.prevVoicing, this.cfg.variety === 0 ? this.form : null);
       this.prevVoicing = notes;
       const roll = o.roll != null ? o.roll : 0.011;
@@ -464,60 +462,22 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     strum(t, notes, dur, vel, o) {
       // fingers or a soft pick: the root first, the upper notes a breath later and a little softer
       const roll = clamp((o.roll != null ? o.roll : 0.009) * 1.2, 0.004, 0.016);
-      this.pickScrape(Math.max(this.ctx.currentTime, t - 0.004), vel, roll * notes.length);
-      notes.forEach((m, i) => this.guitarNote(t + i * roll + (Math.random() - 0.5) * 0.003, m, dur, vel * (i === 0 ? 0.62 : 0.8 + Math.random() * 0.2), o.att));
-    }
-    pickScrape(t, vel, span) {
-      // the pick dragging across the wound strings: a short, falling band of noise ahead of the notes
-      const c = this.ctx, n = this.noiseSrc(t, 0.08), f = c.createBiquadFilter(), g = c.createGain(), len = Math.max(0.025, span + 0.02);
-      f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(4200 + 800 * Math.random(), t); f.frequency.exponentialRampToValueAtTime(2200, t + len);
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vel * 0.06, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.03);
-      n.connect(f); f.connect(g); g.connect(this.gtrDry);
+      notes.forEach((m, i) => this.guitarNote(t + i * roll + (Math.random() - 0.5) * 0.003, m, dur, vel * (i === 0 ? 0.8 : 0.8 + Math.random() * 0.2), o.att));
     }
     guitarNote(t, midi, dur, vel, att) {
-      const c = this.ctx, src = c.createBufferSource(), g = c.createGain(), end = t + Math.max(0.1, dur);
-      src.buffer = this.gtrBuf(midi);
-      // a rounded attack, a little quicker when played harder; held notes ring until the next chord
-      const pk = vel * 0.7, a = att ? clamp(att, 0.012, 0.04) : 0.022 - 0.01 * clamp(vel, 0, 1);
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + a);
-      g.gain.setTargetAtTime(0.0001, end, dur < 0.4 ? 0.035 : 0.09);
-      src.connect(g); g.connect(this.gtrIn); src.start(t); src.stop(end + 0.6);
-    }
-    gtrBuf(midi) {
-      // additive string: a strong fundamental, the 2nd about 7 dB down and the rest far below (measured
-      // from the reference), each partial dying faster the higher it is, plus a soft finger thump
-      this.gbufs = this.gbufs || {};
-      if (this.gbufs[midi]) return this.gbufs[midi];
-      const c = this.ctx, sr = c.sampleRate, f0 = 440 * Math.pow(2, (midi - 69) / 12), len = Math.floor(sr * 2.8);
-      const buf = c.createBuffer(1, len, sr), d = buf.getChannelData(0);
-      // partial levels: measured for the first ten; above that a slow roll-off with the body's 1.4 to 2.8 kHz lift
-      const A = [0, -7, -22, -25, -30, -35, -39, -43, -46, -50], Bq = 0.00008, tau1 = 1.5 - (midi - 40) * 0.02;
-      for (let h = 11; h <= 40; h++) A.push(-50 - (h - 10) * 0.6);
-      const P = [];
-      A.forEach((db0, i) => {
-        const h = i + 1, fh = f0 * h * Math.sqrt(1 + Bq * h * h); if (fh > 4800) return;
-        const db = db0 + (fh > 1400 && fh < 2800 ? 12 : fh >= 2800 ? 8 : 0);
-        const w = 2 * Math.PI * fh / sr, ph = Math.random() * 6.283, a = Math.pow(10, db / 20);
-        const tau = tau1 / (1 + 1.1 * i), k = Math.exp(-1 / (sr * tau));
-        // the upper partials start brighter and settle within about 80 ms (the pluck)
-        const b = i >= 2 ? a * 2.2 : 0, kb = Math.exp(-1 / (sr * 0.08));
-        P.push({ c: Math.cos(w), s: Math.sin(w), re: Math.cos(ph), im: Math.sin(ph), a, k, b, kb });
-      });
-      let lpn = 0, th = 0.25;
-      const kth = Math.exp(-1 / (sr * 0.012));
-      for (let i = 0; i < len; i++) {
-        let v = 0;
-        for (let j = 0; j < P.length; j++) {
-          const q = P[j], re = q.re * q.c - q.im * q.s; q.im = q.re * q.s + q.im * q.c; q.re = re;
-          v += q.im * (q.a + q.b); q.a *= q.k; q.b *= q.kb;
-        }
-        lpn += ((Math.random() * 2 - 1) - lpn) * 0.04; v += lpn * th; th *= kth;
-        d[i] = v;
+      // a recorded archtop note (Shinyguitar), damped a little for a muted tone; held notes ring until the
+      // next chord, then the fretting hand lets go, sometimes with the recorded release noise
+      const S = CT.gtrSamples(); if (!S) return;
+      const c = this.ctx, sl = CT.gtrSlot(midi, vel / 0.42), src = c.createBufferSource(), g = c.createGain(), end = t + Math.max(0.1, dur);
+      src.buffer = S.buf; src.playbackRate.value = sl.rate;
+      const pk = vel * 2.6;
+      g.gain.setValueAtTime(pk, t); g.gain.setTargetAtTime(pk * 0.45, t + 0.06, 0.5);
+      g.gain.setTargetAtTime(0.0001, end, dur < 0.4 ? 0.03 : 0.07);
+      src.connect(g); g.connect(this.gtrIn); src.start(t, sl.start, Math.min(CT.GTR_SPRITE.slot - 0.05, (end - t + 0.5) * sl.rate));
+      if (dur >= 0.35 && chance(0.45)) {
+        const r = CT.gtrRelSlot(midi), rs = c.createBufferSource(), rg = c.createGain();
+        rs.buffer = S.buf; rg.gain.value = pk * 0.7; rs.connect(rg); rg.connect(this.gtrIn); rs.start(end, r.start, 0.3);
       }
-      let pk = 0; for (let i = 0; i < len; i++) pk = Math.max(pk, Math.abs(d[i]));
-      const fade = Math.floor(sr * 0.08);
-      for (let i = 0; i < len; i++) d[i] = d[i] / pk * 0.5 * (i > len - fade ? (len - i) / fade : 1);
-      return (this.gbufs[midi] = buf);
     }
     // ---- one bar of backing. info: {t0, spb, chord, next, barIn, last, swing, countIn}
     // The style's options (feel, instruments, cymbal, comping) are read every bar, so a change made

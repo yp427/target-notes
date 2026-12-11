@@ -35,6 +35,8 @@
       A.ctx = new AC({ latencyHint: 'interactive' });
       A.mic = new CT.MicInput(A.ctx, () => A.settings);
       A.band = new CT.Band(A.ctx);
+      // fetch the comping guitar samples early if any style uses them
+      if (Object.keys(CT.STYLES).some(id => CT.styleOpts(id).comp === 'guitar')) CT.loadGuitar(A.ctx).catch(() => { });
     }
     if (A.ctx.state !== 'running') { try { A.ctx.resume(); } catch (e) { } }
   }
@@ -767,7 +769,8 @@
     defaultBpm: id => freeDefaultBpm(id),
     tempoChanged: () => { },
     demoOn: () => !!A.demo,
-    demo: on => { if (!!A.demo !== on) demoBand(); }
+    demo: on => { if (!!A.demo !== on) demoBand(); },
+    warmGuitar: () => { ensureAudio(); CT.loadGuitar(A.ctx).catch(() => { }); }
   };
   function openStyleOpts() {
     const s = A.session;

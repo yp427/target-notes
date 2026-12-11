@@ -5,6 +5,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
   const errs = [];
   page.on('pageerror', e => errs.push('PAGEERR: ' + e.message + '\n' + (e.stack||'').split('\n').slice(0,4).join('\n')));
   await page.goto('http://localhost:8765/index.html');
+  await page.evaluate(() => CT.loadGuitar(new OfflineAudioContext(1, 1, 44100)));
   const res = await page.evaluate(async () => {
     const out = [];
     async function render(style, opts, part) {
