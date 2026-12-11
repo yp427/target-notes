@@ -153,3 +153,8 @@ select{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
 .legend span{display:flex;align-items:center;gap:6px}.legend i{width:14px;height:14px;border-radius:50%;display:block}
 .how{font-size:14px;line-height:1.5;color:var(--text);margin-top:4px}
 .help{font-size:13px;color:var(--dim);margin-top:6px;line-height:1.4}
+.staffwrap{position:relative;width:100%;height:170px;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:18px}
+.staffwrap #strip{position:absolute;left:0;top:0;will-change:transform}
+.staffwrap .ph{position:absolute;top:10px;bottom:10px;left:16%;width:3px;margin-left:-1px;border-radius:2px;background:var(--acc);opacity:.85}
+.boardwrap .staffwrap svg{max-width:none;max-height:none;width:auto;height:auto}
+.boardwrap svg.staffcard{width:100%;max-width:440px;height:auto}

@@ -167,6 +167,11 @@ select{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
 .legend span{display:flex;align-items:center;gap:6px}.legend i{width:14px;height:14px;border-radius:50%;display:block}
 .how{font-size:14px;line-height:1.5;color:var(--text);margin-top:4px}
 .help{font-size:13px;color:var(--dim);margin-top:6px;line-height:1.4}
+.staffwrap{position:relative;width:100%;height:170px;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:18px}
+.staffwrap #strip{position:absolute;left:0;top:0;will-change:transform}
+.staffwrap .ph{position:absolute;top:10px;bottom:10px;left:16%;width:3px;margin-left:-1px;border-radius:2px;background:var(--acc);opacity:.85}
+.boardwrap .staffwrap svg{max-width:none;max-height:none;width:auto;height:auto}
+.boardwrap svg.staffcard{width:100%;max-width:440px;height:auto}
 
 [hidden]{display:none!important}
 #sessroot{position:absolute;inset:0;z-index:5}
@@ -714,7 +719,10 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   };
   const POOLS_MINOR_V = [['7b9'], ['7b9', '7', '7b13'], ['7b9', '7alt', '7b13']];
 
-  function chordName(root, q) { return CT.pcName(root, 'major') + QUAL[q].sfx; }
+  const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+  let sharpKey = false; // set per loop from the key signature
+  function chordName(root, q) { return (sharpKey ? SHARP_NAMES : FLAT_NAMES)[mod(root, 12)] + QUAL[q].sfx; }
   function mkChord(keyPC, role, q, bars, land) {
     const root = mod(keyPC + ROMAN[role], 12), Q = QUAL[q];
     return { root, q, third: Q.third, fifth: Q.fifth, bars, land: !!land, role, roman: ROLE_NAME[role] + (q.startsWith('m') && role === role.toLowerCase() ? '' : ''), name: chordName(root, q) };
@@ -740,6 +748,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   function buildLoop(o) {
     const minor = o.quality === 'minor', rich = o.richness == null ? 1 : o.richness, v = o.variety == null ? 1 : o.variety;
     const sess = o.sess || {}; const key = o.key; let spec;
+    sharpKey = minor ? [7, 2, 9, 4, 11].indexOf(mod(key + 3, 12)) >= 0 : [7, 2, 9, 4, 11, 6].indexOf(mod(key, 12)) >= 0;
     const Q = (role, land) => qualityFor(role, minor, rich, v, sess, land);
     if (o.rung === 1) {
       const role = minor ? 'i' : 'I', b = o.loopBars || 4;
@@ -1672,7 +1681,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       L.nextBarT = ctx.currentTime + 0.35; L.countIn = this.settings.countIn; L.barCounter = 0; L.loopStartBar = 0; L.loopBarIdx = 0;
       L.curLoop = this.buildLoopFor(L.loopIdx);
       if (!L.curLoop) { this.view.notice = 'No usable positions for this setup.'; L.running = false; return this.emit(); }
-      L.nextLoop = null; this.clockSync();
+      L.nextLoop = L.loopIdx + 1 < L.loopsBudget ? this.buildLoopFor(L.loopIdx + 1) : null; this.clockSync();
       this.view.kind = L.jam ? 'jam' : 'land'; this.view.phase = 'land'; this.view.pl = L.curLoop.pl;
       this.view.land = { tempo: L.tempo, rung: L.rung, plan: L.spec.plan };
       if (this.landTimer) clearInterval(this.landTimer);
@@ -1718,7 +1727,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         L.countIn = false; L.nextBarT = t0 + 4 * spb; return;
       }
       const loop = L.curLoop, b = L.loopBarIdx;
-      if (b === 0) loop.startT = t0;
+      if (b === 0) { loop.startT = t0; if (!L.nextLoop && L.loopIdx + 1 < L.loopsBudget) L.nextLoop = this.buildLoopFor(L.loopIdx + 1); }
       // find chord for this bar
       let ci = 0; for (let i = 0; i < loop.chords.length; i++) if (b >= loop.chords[i].startBar) ci = i;
       const chord = loop.chords[ci], barIn = b - chord.startBar, left = chord.bars - barIn;
@@ -1766,12 +1775,12 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const now = ctx.currentTime, cur = this.landCurrentBar(now), spb = L.spb;
       const beat = cur ? clamp((now - cur.t0) / spb, 0, 3.999) : null;
       const loops = [L.prevLoop, L.curLoop, L.nextLoop].filter(Boolean), targets = [];
+      let prevEnd = null;
       loops.forEach(loop => {
         let base = loop.startT;
-        if (base == null) {
-          if (loop === L.nextLoop && L.curLoop && L.curLoop.startT != null) base = L.curLoop.startT + L.curLoop.bars * 4 * spb;
-          else if (loop === L.curLoop && L.countInT != null) base = L.countInT + 4 * spb;
-        }
+        if (base == null) base = prevEnd != null ? prevEnd : (loop === L.curLoop && L.countInT != null ? L.countInT + 4 * spb : null);
+        prevEnd = base == null ? null : base + loop.bars * 4 * spb;
+        loop.viewBase = base;
         if (base == null) return;
         loop.landings.forEach(l => {
           const t = base + l.bar * 4 * spb, ev = L.events.find(e => e.loopIdx === loop.idx && e.bar === l.bar);
@@ -1782,7 +1791,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const nextTarget = targets.find(t => t.t > now - spb * 0.8) || null;
       let loop = L.curLoop;
       if (cur && !cur.countIn) loop = loops.find(l => l.idx === cur.loopIdx) || L.curLoop;
-      return { now, cur, beat, spb, tempo: L.tempo, loop, targets, nextTarget, countIn: !!(cur && cur.countIn), ask: L.ask, jam: L.jam, plan: L.spec.plan, rung: L.rung, loopIdx: L.loopIdx, loopsTotal: L.loopsBudget };
+      return { now, cur, beat, spb, tempo: L.tempo, loop, loops, countInT: L.countInT, swing: L.swing, targets, nextTarget, countIn: !!(cur && cur.countIn), ask: L.ask, jam: L.jam, plan: L.spec.plan, rung: L.rung, loopIdx: L.loopIdx, loopsTotal: L.loopsBudget };
     }
     landEvaluate(ev) {
       const L = this.land, spb = ev.spb;
@@ -2116,6 +2125,55 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     }
     return `<svg viewBox="0 0 ${W} ${H}" xmlns="${SVGNS}" preserveAspectRatio="xMidYMid meet" style="aspect-ratio:${W}/${H}">${g}</svg>`;
   }
+
+  // ------------------------------------------------------------------ staff (Guitar pathway)
+  const LET = 'CDEFGAB', NAT = [0, 2, 4, 5, 7, 9, 11];
+  function spell(rootName, steps, semis) {
+    const li = LET.indexOf(rootName[0]); const acc0 = rootName.slice(1);
+    const rootPc = (NAT[li] + (acc0 === '#' ? 1 : acc0 === 'b' ? -1 : 0) + 12) % 12;
+    const tl = (li + steps) % 7, tpc = (rootPc + semis) % 12;
+    const d = ((tpc - NAT[tl] + 18) % 12) - 6;
+    return LET[tl] + (d === 1 ? '♯' : d === 2 ? '𝄪' : d === -1 ? '♭' : d === -2 ? '♭♭' : '');
+  }
+  function toneName(rootName, deg, third, fifth) {
+    if (deg === 'R') return spell(rootName, 0, 0);
+    if (deg === '3') return spell(rootName, 2, third);
+    return spell(rootName, 4, fifth || 7);
+  }
+  const prettyChord = n => { n = String(n); const r = n[0] + (n[1] === 'b' ? '♭' : n[1] === '#' ? '♯' : ''), rest = n.slice(n[1] === 'b' || n[1] === '#' ? 2 : 1); return r + rest.replace(/b(?=\d)/g, '♭').replace(/#/g, '♯'); };
+  const ST = { top: 66, gap: 11, sym: 34 };
+  function staffLines(x0, x1) { let g = ''; for (let i = 0; i < 5; i++) { const y = ST.top + i * ST.gap; g += `<line x1="${x0}" x2="${x1}" y1="${y}" y2="${y}" stroke="#3a4552" stroke-width="1.4"/>`; } return g; }
+  function slash(x, dim) { const m = ST.top + 2 * ST.gap; return `<line x1="${x - 6}" y1="${m + 9}" x2="${x + 6}" y2="${m - 9}" stroke="${dim ? '#4a5563' : '#c9d2dc'}" stroke-width="6" stroke-linecap="round"/>`; }
+  function badge(x, mk) {
+    const m = ST.top + 2 * ST.gap, col = mk.hidden ? '#6b7786' : (DEGHEX[mk.deg] || '#e9eef4');
+    let g = '';
+    if (mk.res) g += `<circle cx="${x}" cy="${m}" r="25" fill="none" stroke="${mk.res === 'hit' ? '#3ddbb0' : '#ff6b7a'}" stroke-width="4"/>`;
+    g += `<circle cx="${x}" cy="${m}" r="19" fill="${col}"/><text x="${x}" y="${m + 7}" font-size="19" font-weight="800" text-anchor="middle" fill="#0a0c0f">${esc(mk.hidden ? '?' : mk.label)}</text>`;
+    if (mk.answer) g += `<text x="${x}" y="${ST.top + 4 * ST.gap + 34}" font-size="18" font-weight="700" text-anchor="middle" fill="${col}">${esc(mk.answer)}</text>`;
+    return g;
+  }
+  // o: { bars:[{t, sym, countIn}], marks:[{t, deg, label, hidden, res}], t0, spb, B, end }
+  function staffStrip(o) {
+    const B = o.B, X = t => (t - o.t0) / o.spb * B + 20, W = Math.ceil(X(o.end)) + 40, H = 170;
+    let g = staffLines(0, W);
+    o.bars.forEach(b => {
+      const x = X(b.t);
+      g += `<line x1="${x - 16}" x2="${x - 16}" y1="${ST.top}" y2="${ST.top + 4 * ST.gap}" stroke="#5d6877" stroke-width="2"/>`;
+      if (b.sym) g += `<text x="${x - 8}" y="${ST.sym}" font-size="24" font-weight="700" fill="#e9eef4">${esc(prettyChord(b.sym))}</text>`;
+      if (b.countIn) g += `<text x="${x - 8}" y="${ST.sym}" font-size="16" font-weight="600" fill="#8794a4">count-in</text>`;
+      for (let i = 0; i < 4; i++) { const tb = b.t + i * o.spb; if (!o.marks.some(m => Math.abs(m.t - tb) < o.spb * 0.1)) g += slash(X(tb), b.countIn); }
+    });
+    o.marks.forEach(m => { g += badge(X(m.t), m); });
+    return { svg: `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="${SVGNS}">${g}</svg>`, W, x0: 20 };
+  }
+  function staffCard(o) {
+    const W = 360, B = 70, x0 = 50;
+    let g = staffLines(10, W - 10) + `<line x1="10" x2="10" y1="${ST.top}" y2="${ST.top + 4 * ST.gap}" stroke="#5d6877" stroke-width="2"/><line x1="${W - 10}" x2="${W - 10}" y1="${ST.top}" y2="${ST.top + 4 * ST.gap}" stroke="#5d6877" stroke-width="2"/>`;
+    g += `<text x="${x0 - 18}" y="${ST.sym}" font-size="28" font-weight="700" fill="#e9eef4">${esc(prettyChord(o.sym))}</text>`;
+    g += badge(x0, o.mark);
+    for (let i = 1; i < 4; i++) g += slash(x0 + i * B + 20, true);
+    return `<svg class="staffcard" viewBox="0 0 ${W} 170" xmlns="${SVGNS}">${g}</svg>`;
+  }
   function isLandscape() { return window.matchMedia && window.matchMedia('(orientation: landscape)').matches; }
   function boardOrient(settings) {
     if (settings.board === 'vertical') return 'v'; if (settings.board === 'horizontal') return 'h';
@@ -2126,7 +2184,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const fmtDate = t => { const d = new Date(t); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
 
-  CT.ui = { $, $$, esc, DEGCOL, DEGHEX, boardSVG, boardOrient, fmtMs, pct, mmss, fmtDate, isLandscape };
+  CT.ui = { $, $$, esc, DEGCOL, DEGHEX, boardSVG, staffStrip, staffCard, toneName, spell, boardOrient, fmtMs, pct, mmss, fmtDate, isLandscape };
   if (typeof module !== 'undefined') module.exports = CT;
 })();
 
@@ -2385,8 +2443,6 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       <div class="field"><label>Prompts per session</label>${seg('set', 'promptCount', COUNTS.map(c => [c, String(c)]), st.promptCount)}</div>
       <div class="field"><label>Key order</label>${seg('set', 'keyOrder', [['random', 'Random'], ['fifths', 'Circle of 5ths'], ['chromatic', 'Chromatic']], st.keyOrder)}</div>
       ${sw('showRoots', 'Show roots as anchors', 'Roots appear on the diagram while you hunt for 3rds and 5ths')}
-      <div class="field"><label>Landing hints</label>${seg('set', 'hintLevel', [[0, 'Off'], [1, 'Early steps'], [2, 'Always']], st.hintLevel)}</div>
-      ${sw('stayInPosition', 'Stay in position on chord changes', 'Off: the diagram follows each chord')}
       ${sw('countIn', 'Count-in bar before backing tracks')}${sw('metronomeCall', 'Metronome click during guitar prompts')}${sw('wakeLock', 'Keep the screen awake in sessions')}</div>`;
     h += `<h2>Mastery</h2><div class="card">${range('accPct', 'Accuracy needed', 70, 100, 1, RANGEFMT.accPct)}${range('speedMs', 'Response time per target', 1000, 4000, 100, RANGEFMT.speedMs)}
       <div class="field"><label>Clean sessions in a row</label>${seg('set', 'sessionsNeeded', [[1, '1'], [2, '2'], [3, '3']], st.sessionsNeeded)}</div>
@@ -2484,7 +2540,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   function budgetPct(v, s) { const seg = s.cfg.segments[s.segIdx]; if (!seg) return 0; const ss = s.segState[s.segIdx]; if (seg.count) return Math.min(100, ss.n / seg.count * 100); const used = ss.usedMs; return Math.min(100, used / (seg.sec * 1000) * 100); }
   function helpText(v, s, spec) {
     const mic = s.inputMode === 'mic';
-    if (v.kind === 'land') return mic ? 'Play the target so it sounds as the highlighted bar starts. The app listens for it.' : 'Play the target as the highlighted bar starts, then tap Landed it or Missed.';
+    if (v.kind === 'land') return mic ? 'Play each target as it reaches the green line.' : 'Play each target as it reaches the green line, then tap Landed it or Missed.';
     if (v.kind === 'task') return 'Tap each one on the diagram. Show me reveals them and counts as a miss.';
     if (v.kind === 'name') return 'Which chord tone is the note marked ?';
     if (v.kind === 'build') return 'Tap every root, 3rd and 5th in the shape.';
@@ -2498,7 +2554,12 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     const st = A.settings, pl = v.pl; if (!pl) return '';
     const orient = boardOrient(st); let dots = [], interactive = false;
     const q = pl.q, kind = v.kind;
-    if (kind === 'land' || kind === 'jam') return landBoard(s);
+    if (kind === 'land' || kind === 'jam') return '<div class="staffwrap" id="staffwrap"><div id="strip"></div><div class="ph"></div></div>';
+    const spec0 = s.specOf(s.seg);
+    if ((kind === 'degree' && spec0.mode === 'play') || kind === 'sweep') {
+      const root = CT.pcName(pl.key, q), deg = v.deg, third = q === 'minor' ? 3 : 4;
+      return U.staffCard({ sym: root + (q === 'minor' ? 'm' : ''), mark: { deg, label: CT.degLabel(deg, q), res: v.resolved && v.feedback ? (v.feedback.ok ? 'hit' : 'miss') : null, answer: v.resolved ? U.toneName(root, deg, third, 7) : null } });
+    }
     const rootsOn = st.showRoots && kind !== 'build' && kind !== 'name' && kind !== 'task' && v.deg !== 'R';
     if (rootsOn) CT.tonesByDeg(pl, 'R').forEach(t => dots.push({ s: t.s, f: t.f, kind: 'root' }));
     if (kind === 'name') {
@@ -2517,22 +2578,31 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     }
     return boardSVG({ pl, orient, dots, interactive });
   }
-  function landBoard(s) {
-    const snap = s.landSnapshot ? s.landSnapshot() : null;
-    const st = A.settings, orient = boardOrient(st);
-    const base = (snap && snap.loop && snap.loop.pl) || s.view.pl; if (!base) return '';
-    let pl = base, dots = [];
-    const next = snap && snap.nextTarget;
-    if (next) {
-      const ch = next.chord;
-      if (!st.stayInPosition) { const mp = CT.movePlacement(s.seg.unitId, ch.root, ch.third === 3 ? 'minor' : 'major', { limit: CT.limitFor(st) }); if (mp) pl = mp; }
-      const win = CT.chordTonesInWindow(ch.root, ch.third, Math.max(1, pl.lo), pl.hi);
-      if (st.showRoots && next.deg !== 'R') win.filter(t => t.deg === 'R').forEach(t => dots.push({ s: t.s, f: t.f, kind: 'root' }));
-      const spec = s.specOf(s.seg);
-      const hint = st.hintLevel === 2 || (st.hintLevel === 1 && spec.plan !== 'live' && (s.cfg.gated ? (spec.rung === 1) : true));
-      if (hint && !next.hidden) win.filter(t => t.deg === next.deg).forEach(t => dots.push({ s: t.s, f: t.f, kind: 'hint', deg: t.deg, label: CT.degLabel(t.deg, ch.third === 3 ? 'minor' : 'major') }));
-    }
-    return boardSVG({ pl, orient, dots, interactive: false });
+  function staffData(s) {
+    const snap = s.landSnapshot ? s.landSnapshot() : null; if (!snap || !snap.loops) return null;
+    const spb = snap.spb, bars = [], marks = [], st = A.settings;
+    let t0 = Infinity, end = -Infinity;
+    if (snap.countInT != null && s.land.curLoop && s.land.curLoop.idx === 0 && snap.now < snap.countInT + 8 * spb) { bars.push({ t: snap.countInT, countIn: true }); t0 = snap.countInT; end = snap.countInT + 4 * spb; }
+    snap.loops.forEach(loop => {
+      if (loop.viewBase == null) return;
+      loop.chords.forEach(c => { for (let k = 0; k < c.bars; k++) { const t = loop.viewBase + (c.startBar + k) * 4 * spb; bars.push({ t, sym: k === 0 ? c.name : '' }); t0 = Math.min(t0, t); end = Math.max(end, t + 4 * spb); } });
+    });
+    if (!bars.length) return null;
+    const offFrac = 0.5 + (snap.swing || 0) / 6, early = st.timing === 'anticip' ? spb * (1 - offFrac) : 0;
+    if (!snap.jam) (snap.targets || []).forEach(tg => {
+      const q = tg.chord.third === 3 ? 'minor' : 'major';
+      marks.push({ t: tg.t - early, deg: tg.deg, label: CT.degLabel(tg.deg, q), hidden: tg.hidden, res: tg.ev && tg.ev.result ? (tg.ev.result.ok ? 'hit' : 'miss') : null });
+    });
+    const sig = bars.map(b => Math.round(b.t * 100)).join(',') + '|' + marks.map(m => (m.hidden ? 'h' : m.deg) + (m.res || '')).join('');
+    return { bars, marks, t0, end, spb, now: snap.now, sig };
+  }
+  function updateStaff(s) {
+    const wrap = $('#staffwrap'), strip = $('#strip'); if (!wrap || !strip) return;
+    const d = staffData(s); if (!d) return;
+    const B = Math.max(28, Math.min(46, wrap.clientWidth / 12));
+    if (d.sig !== A.staffSig || B !== A.staffB) { A.staffSig = d.sig; A.staffB = B; const r = U.staffStrip({ bars: d.bars, marks: d.marks, t0: d.t0, end: d.end, spb: d.spb, B }); strip.innerHTML = r.svg; A.staffT0 = d.t0; A.staffX0 = r.x0; }
+    const ph = Math.round(wrap.clientWidth * 0.16);
+    strip.style.transform = `translateX(${ph - A.staffX0 - (d.now - A.staffT0) / d.spb * A.staffB}px)`;
   }
   function landPanel(s) {
     const snap = s.landSnapshot(); if (!snap || !snap.loop) return { html: '', sig: '' };
@@ -2561,7 +2631,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     const v = s.view; const fb = v.feedback && performance.now() - v.feedback.t < 2200 ? `<div class="fb ${v.feedback.ok ? 'ok' : 'bad'}">${v.feedback.ok ? '✓' : '✗'} ${esc(v.feedback.text)}</div>` : '<div class="fb"></div>';
     let ask = '';
     if (snap.ask) ask = `<div class="ansrow"><button class="btn" style="color:var(--good)" data-act="got">Landed it</button><button class="btn" style="color:var(--bad)" data-act="miss">Missed</button></div>`;
-    const html = `<div class="chart">${tgt}<div class="bars">${bars}</div><div class="beats">${beats}</div>${fb}${ask}</div>`;
+    const html = `<div class="chart">${tgt}<div class="beats">${beats}</div>${fb}${ask}</div>`;
     const sig = [loop.idx, cur && cur.barInLoop, cur && cur.countIn, beat, nt && nt.deg, nt && nt.hidden, nt && nt.loopIdx + ':' + nt.bar, !!snap.ask, v.feedback && v.feedback.t, (snap.targets || []).map(t => (t.ev && t.ev.result ? 1 : 0) + (t.hidden ? 'h' : '')).join('')].join('|');
     return { html, sig, boardSig: [nt && nt.chord.root, nt && nt.deg, nt && nt.hidden, loop.idx].join('|') };
   }
@@ -2587,7 +2657,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     root.innerHTML = `<div class="sess"><div class="shead"><button class="iconbtn" data-act="s-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button><div class="st">${role}${esc(seg.title || spec.title || '')}</div><div id="timer">${timerText(v, s)}</div></div><div class="budget"><i id="budget" style="width:${budgetPct(v, s)}%"></i></div>
       <div class="lcol"><div class="prompt">${v.notice && v.status !== 'paused' ? `<div class="notice">${esc(v.notice)}</div>` : ''}<div class="sub">${esc(v.sub || (v.pl ? v.pl.label + ' · ' + v.pl.shapeLabel : ''))}</div><div class="big">${esc(v.text || (land ? (v.kind === 'jam' ? 'Jam' : 'Land on the beat') : ''))}</div>${v.status !== 'paused' && !v.countdown ? `<div class="help">${esc(helpText(v, s, spec))}</div>` : ''}${v.task && v.task.order.length > 1 ? `<div class="phases">${v.task.labels.map((l, i) => `<span class="ph${i < v.task.idx ? ' d' : i === v.task.idx ? ' on' : ''}">${i < v.task.idx ? '✓ ' : ''}${l}</span>`).join('')}</div>` : ''}</div>${land && !wide ? '' : `<div class="ctl-slot">${ctl}</div>`}</div>
       <div class="rcol"><div class="boardwrap" id="boardbox">${boardHTML(v, s)}</div>${land && !wide ? `<div class="controls">${ctl}</div>` : ''}</div>${ov}</div>`;
-    if (land) { A.landSig = ''; A.boardSig = ''; updateLand(); }
+    if (land) { A.landSig = ''; A.staffSig = ''; updateLand(); }
   }
   function showMe(v) { return v.resolved ? '' : `<div class="row" style="justify-content:center;margin-top:6px"><button class="btn sm ghost" data-act="reveal">Show me</button></div>`; }
   function micRow(v) {
@@ -2600,7 +2670,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     const el = $('#landpanel');
     if (el && p.sig !== A.landSig) { A.landSig = p.sig; el.innerHTML = p.html; const sub = $('.prompt .sub'), sn = s.landSnapshot(); if (sub && sn && sn.loop) sub.textContent = sn.loop.pl.label + ' \u00B7 ' + sn.loop.pl.shapeLabel; }
     const bb = $('#boardbox');
-    if (bb && p.boardSig !== A.boardSig) { A.boardSig = p.boardSig; bb.innerHTML = landBoard(s); }
+    updateStaff(s);
   }
   function frame() {
     A.raf = null;
