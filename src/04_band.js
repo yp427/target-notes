@@ -117,10 +117,10 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
 
   // ---------------------------------------------------------------- styles
   const STYLES = {
-    jazz: { id: 'jazz', name: 'Jazz', base: 62, step: 7, swing: 1.0, lp: 3600, trem: 0.18, tremRate: 4.2, wobble: 0, wet: 0.36, room: 0.22, vinyl: false, desc: 'Swing ride, walking bass, Rhodes comping' },
-    lofi: { id: 'lofi', name: 'Lo-fi', base: 62, step: 5, swing: 0.45, lp: 1900, trem: 0.1, tremRate: 3.1, wobble: 9, wet: 0.35, vinyl: true, desc: 'Dusty, laid back, tape wobble' },
-    rnb: { id: 'rnb', name: 'Dreamy R&B', base: 56, step: 4, swing: 0.2, lp: 2600, trem: 0.28, tremRate: 2.4, wobble: 5, wet: 0.5, vinyl: false, desc: 'Slow, spacious, long Rhodes' },
-    funk: { id: 'funk', name: 'Funk', base: 84, step: 5, swing: 0.1, lp: 4200, trem: 0.05, tremRate: 5, wobble: 0, wet: 0.14, vinyl: false, desc: 'Tight 16ths, syncopated kick, stabs' }
+    jazz: { id: 'jazz', name: 'Jazz', base: 62, step: 7, swing: 1.0, lp: 2500, trem: 0.18, tremRate: 4.2, wobble: 0, wet: 0.4, room: 0.26, vinyl: false, desc: 'Swing ride, walking bass, Rhodes comping' },
+    lofi: { id: 'lofi', name: 'Lo-fi', base: 62, step: 5, swing: 0.45, lp: 1600, trem: 0.1, tremRate: 3.1, wobble: 9, wet: 0.42, room: 0.24, vinyl: true, desc: 'Dusty, laid back, tape wobble' },
+    rnb: { id: 'rnb', name: 'Dreamy R&B', base: 56, step: 4, swing: 0.2, lp: 2100, trem: 0.28, tremRate: 2.4, wobble: 5, wet: 0.52, room: 0.26, vinyl: false, desc: 'Slow, spacious, long Rhodes' },
+    funk: { id: 'funk', name: 'Funk', base: 84, step: 5, swing: 0.1, lp: 3000, trem: 0.05, tremRate: 5, wobble: 0, wet: 0.24, room: 0.2, vinyl: false, desc: 'Tight 16ths, syncopated kick, stabs' }
   };
   const RUNG_TEMPO_OFFSET = { 1: 0, 2: -4, 3: -4, 4: -6 };
   function tempoFor(styleId, rung, tier, adj) {
@@ -176,8 +176,8 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const c = this.ctx; this.cfg = cfg; const st = STYLES[cfg.style];
       if (!this.noiseBuf) this.noiseBuf = this.makeNoise();
       if (!this.ir) this.ir = this.makeIR(2.4, 2.8);
-      const master = c.createGain(); master.gain.value = 0.55;
-      const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.2;
+      const master = c.createGain(); master.gain.value = 0.5;
+      const comp = c.createDynamicsCompressor(); comp.threshold.value = -10; comp.knee.value = 10; comp.ratio.value = 2.5; comp.attack.value = 0.03; comp.release.value = 0.25;
       master.connect(comp); comp.connect(c.destination);
       const mk = (lvl, muted) => { const g = c.createGain(); g.gain.value = muted ? 0 : lvl; g.connect(master); return g; };
       this.drums = mk(cfg.levels.drums, cfg.mute.drums); this.bass = mk(cfg.levels.bass, cfg.mute.bass);
@@ -190,6 +190,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const conv = c.createConvolver(); conv.buffer = this.ir; const wet = c.createGain(); wet.gain.value = st.wet * (cfg.reverb / 0.35);
       trem.connect(conv); conv.connect(wet); wet.connect(master);
       const dr = c.createGain(); dr.gain.value = 0.12; this.drums.connect(dr); dr.connect(conv);
+      this.roomIn = null;
       if (st.room) {
         // short, darkened room so the kit and bass sit in a space instead of dry in the speaker
         if (!this.roomIR) this.roomIR = this.makeIR(1.1, 3.6, 0.008);
@@ -198,6 +199,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         const rhp = c.createBiquadFilter(); rhp.type = 'highpass'; rhp.frequency.value = 160;
         const rg = c.createGain(); rg.gain.value = st.room * (cfg.reverb / 0.35);
         const ds = c.createGain(); ds.gain.value = 1; this.drums.connect(ds); ds.connect(room);
+        this.roomIn = c.createGain(); this.roomIn.gain.value = cfg.mute.drums ? 0 : cfg.levels.drums; this.roomIn.connect(room);
         const bs = c.createGain(); bs.gain.value = 0.35; this.bass.connect(bs); bs.connect(room);
         room.connect(rhp); rhp.connect(rlp); rlp.connect(rg); rg.connect(master);
       }
@@ -254,26 +256,33 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     }
     hat(t, v, open, pedal) {
       const c = this.ctx, d = open ? 0.28 : (pedal ? 0.07 : 0.045), n = this.noiseSrc(t, d), f = c.createBiquadFilter(), g = c.createGain();
-      f.type = 'highpass'; f.frequency.value = pedal ? 5200 : 7200; this.env(g, t, v * 0.32, 0.001, d); n.connect(f); f.connect(g); g.connect(this.drums);
+      f.type = 'highpass'; f.frequency.value = pedal ? 2800 : 4200; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = pedal ? 6500 : 8000;
+      this.env(g, t, v * 0.28, 0.0015, d); n.connect(f); f.connect(lp); lp.connect(g); g.connect(this.drums);
     }
     ride(t, v) {
-      // one cymbal: fixed inharmonic partials, a stick ping and a long wash that overlaps the next hit
-      const c = this.ctx, g = c.createGain(), end = t + 1.6;
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.2, t + 0.001);
-      g.gain.exponentialRampToValueAtTime(v * 0.055, t + 0.11); g.gain.exponentialRampToValueAtTime(0.0001, end);
+      // dark ride: lower inharmonic partials, rolled-off top, soft stick, and a faint rivet sizzle in the tail
+      const c = this.ctx, g = c.createGain(), end = t + 1.8;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.17, t + 0.002);
+      g.gain.exponentialRampToValueAtTime(v * 0.05, t + 0.14); g.gain.exponentialRampToValueAtTime(0.0001, end);
       g.connect(this.drums);
-      const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 5600 - 1400 * v; hp.connect(g);
-      const bp = c.createBiquadFilter(); bp.type = 'peaking'; bp.frequency.value = 7800; bp.gain.value = 3 + 5 * v; bp.connect(hp);
-      [3150, 4380, 5710, 7020, 8270, 9410].forEach((fr, i) => { const o = c.createOscillator(); o.type = 'square'; o.frequency.value = fr; const og = c.createGain(); og.gain.value = i < 4 ? 0.16 : 0.09; o.connect(og); og.connect(bp); o.start(t); o.stop(end); });
-      // stick tip
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4800 + 1600 * v; lp.Q.value = 0.4; lp.connect(g);
+      const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1400; hp.connect(lp);
+      [2160, 2870, 3420, 4110, 4730, 5390].forEach((fr, i) => { const o = c.createOscillator(); o.type = 'square'; o.frequency.value = fr; const og = c.createGain(); og.gain.value = i < 3 ? 0.15 : 0.08; o.connect(og); og.connect(hp); o.start(t); o.stop(end); });
+      // stick
       const n = this.noiseSrc(t, 0.04), nf = c.createBiquadFilter(), ng = c.createGain();
-      nf.type = 'bandpass'; nf.frequency.value = 6500 + 2500 * v; nf.Q.value = 1.2;
-      this.env(ng, t, v * 0.16, 0.0005, 0.03); n.connect(nf); nf.connect(ng); ng.connect(this.drums);
+      nf.type = 'bandpass'; nf.frequency.value = 3800 + 1200 * v; nf.Q.value = 1;
+      this.env(ng, t, v * 0.09, 0.001, 0.03); n.connect(nf); nf.connect(ng); ng.connect(this.drums);
+      // sizzle
+      const z = this.noiseSrc(t, 1.4), zf = c.createBiquadFilter(), zg = c.createGain();
+      zf.type = 'bandpass'; zf.frequency.value = 6200; zf.Q.value = 0.8;
+      zg.gain.setValueAtTime(0.0001, t); zg.gain.linearRampToValueAtTime(v * 0.022, t + 0.04); zg.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+      z.connect(zf); zf.connect(zg); zg.connect(this.drums);
     }
     crash(t, v) {
-      const c = this.ctx, n = this.noiseSrc(t, 1.6), hp = c.createBiquadFilter(), g = c.createGain();
-      hp.type = 'highpass'; hp.frequency.value = 4200; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.3, t + 0.004);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6); n.connect(hp); hp.connect(g); g.connect(this.drums);
+      const c = this.ctx, n = this.noiseSrc(t, 1.6), hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), g = c.createGain();
+      hp.type = 'highpass'; hp.frequency.value = 2400; lp.type = 'lowpass'; lp.frequency.value = 7000;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.24, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+      n.connect(hp); hp.connect(lp); lp.connect(g); g.connect(this.drums);
     }
     jazzKick(t, v) {
       // small, higher-tuned jazz bass drum, felt more than heard when feathered
@@ -286,18 +295,20 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     brushSweep(t, dur, v) {
       // left-hand circle: a swell of filtered noise across the beat
       const c = this.ctx, n = this.noiseSrc(t, dur + 0.1), f = c.createBiquadFilter(), g = c.createGain();
-      f.type = 'bandpass'; f.Q.value = 0.8; f.frequency.setValueAtTime(2200, t); f.frequency.linearRampToValueAtTime(3400, t + dur * 0.6); f.frequency.linearRampToValueAtTime(2600, t + dur);
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.045, t + dur * 0.55); g.gain.linearRampToValueAtTime(v * 0.015, t + dur);
+      f.type = 'bandpass'; f.Q.value = 0.8; f.frequency.setValueAtTime(1800, t); f.frequency.linearRampToValueAtTime(2800, t + dur * 0.6); f.frequency.linearRampToValueAtTime(2100, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.018, t + dur * 0.55); g.gain.linearRampToValueAtTime(v * 0.006, t + dur);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.08);
       n.connect(f); f.connect(g); g.connect(this.drums);
+      if (this.roomIn) { const s = c.createGain(); s.gain.value = 0.9; g.connect(s); s.connect(this.roomIn); }
     }
     brush(t, v) {
       const c = this.ctx, n = this.noiseSrc(t, 0.4), f = c.createBiquadFilter(), g = c.createGain();
-      f.type = 'bandpass'; f.frequency.value = 3800; f.Q.value = 0.6; this.env(g, t, v * 0.12, 0.006, 0.14); n.connect(f); f.connect(g); g.connect(this.drums);
+      f.type = 'bandpass'; f.frequency.value = 3000; f.Q.value = 0.6; this.env(g, t, v * 0.042, 0.024, 0.16); n.connect(f); f.connect(g); g.connect(this.drums);
+      if (this.roomIn) { const s = c.createGain(); s.gain.value = 0.9; g.connect(s); s.connect(this.roomIn); }
     }
     shaker(t, v) {
       const c = this.ctx, n = this.noiseSrc(t, 0.1), f = c.createBiquadFilter(), g = c.createGain();
-      f.type = 'bandpass'; f.frequency.value = 6500; f.Q.value = 1; this.env(g, t, v * 0.18, 0.012, 0.07); n.connect(f); f.connect(g); g.connect(this.drums);
+      f.type = 'bandpass'; f.frequency.value = 4800; f.Q.value = 0.9; this.env(g, t, v * 0.15, 0.014, 0.07); n.connect(f); f.connect(g); g.connect(this.drums);
     }
     snap(t, v) {
       const c = this.ctx, n = this.noiseSrc(t, 0.12), f = c.createBiquadFilter(), g = c.createGain();
@@ -312,36 +323,31 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       this.env(g, t, accent ? 0.5 : 0.32, 0.001, 0.05); o.connect(g); g.connect(this.master || c.destination); o.start(t); o.stop(t + 0.08);
     }
     bassNote(t, midi, dur, v, style) {
-      if (style === 'jazz') return this.uprightNote(t, midi, dur, v);
-      const c = this.ctx, f = 440 * Math.pow(2, (midi - 69) / 12), o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
-      o.type = style === 'funk' ? 'sawtooth' : (style === 'rnb' ? 'sine' : 'triangle'); o.frequency.value = f;
-      lp.type = 'lowpass'; lp.frequency.value = style === 'funk' ? 520 : (style === 'jazz' ? 420 : 330);
-      if (style === 'jazz') { lp.frequency.setValueAtTime(380 + 1100 * v, t); lp.frequency.setTargetAtTime(400, t + 0.01, 0.07); lp.Q.value = 1.4; }
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.7, t + (style === 'jazz' ? 0.006 : 0.012));
-      g.gain.exponentialRampToValueAtTime(v * 0.38, t + Math.min(dur, 0.4)); g.gain.setTargetAtTime(0.0001, t + dur * 0.92, 0.05);
-      o.connect(lp); lp.connect(g); g.connect(this.bass); o.start(t); o.stop(t + dur + 0.4);
-      if (style !== 'funk') { const s = c.createOscillator(), sg = c.createGain(); s.type = 'sine'; s.frequency.value = f; sg.gain.value = 0.5; s.connect(sg); sg.connect(g); s.start(t); s.stop(t + dur + 0.4); }
+      // round bass for every style; ring = how long the note takes to fade, bright = pluck amount
+      const P = { jazz: { ring: 0.5, bright: 1 }, lofi: { ring: 0.9, bright: 0.6 }, rnb: { ring: 1.2, bright: 0.4 }, funk: { ring: 0.3, bright: 1.3 } }[style] || { ring: 0.6, bright: 1 };
+      this.roundBass(t, midi, dur, v, P.ring, P.bright);
     }
-    uprightNote(t, midi, dur, v) {
-      // round upright: mostly sine, a little triangle for the pluck, fast decay so notes separate
+    roundBass(t, midi, dur, v, ring, bright) {
+      // mostly sine with a quieter octave partial so it reads on small speakers without pushing the low end into distortion
       const c = this.ctx, f = 440 * Math.pow(2, (midi - 69) / 12), g = c.createGain(), lp = c.createBiquadFilter();
-      lp.type = 'lowpass'; lp.Q.value = 0.7; lp.frequency.setValueAtTime(300 + 700 * v, t); lp.frequency.setTargetAtTime(260, t + 0.005, 0.05);
-      const end = t + Math.max(0.12, dur * 0.82);
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.85, t + 0.007);
-      g.gain.exponentialRampToValueAtTime(v * 0.32, t + 0.16); g.gain.exponentialRampToValueAtTime(v * 0.12, Math.max(t + 0.17, end));
-      g.gain.setTargetAtTime(0.0001, end, 0.025);
+      lp.type = 'lowpass'; lp.Q.value = 0.6; lp.frequency.setValueAtTime(260 + 520 * v * bright, t); lp.frequency.setTargetAtTime(240, t + 0.005, 0.06);
+      const end = t + Math.max(0.12, dur * 0.85), pk = v * 0.62;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + 0.012);
+      g.gain.setTargetAtTime(pk * 0.08, t + 0.02, ring * 0.45);
+      g.gain.setTargetAtTime(0.0001, end, 0.03);
       const s = c.createOscillator(); s.type = 'sine'; s.frequency.value = f;
-      const tr = c.createOscillator(), tg = c.createGain(); tr.type = 'triangle'; tr.frequency.value = f; tg.gain.value = 0.35;
-      s.connect(g); tr.connect(tg); tg.connect(lp); lp.connect(g); g.connect(this.bass);
-      const stop = end + 0.2; s.start(t); tr.start(t); s.stop(stop); tr.stop(stop);
+      const o2 = c.createOscillator(), g2 = c.createGain(); o2.type = 'sine'; o2.frequency.value = f * 2; g2.gain.value = 0.22;
+      const tr = c.createOscillator(), tg = c.createGain(); tr.type = 'triangle'; tr.frequency.value = f; tg.gain.value = 0.3;
+      s.connect(g); o2.connect(g2); g2.connect(g); tr.connect(tg); tg.connect(lp); lp.connect(g); g.connect(this.bass);
+      const stop = end + 0.25; [s, o2, tr].forEach(o => { o.start(t); o.stop(stop); });
     }
     rhodes(t, midi, dur, vel, att) {
       const c = this.ctx, f = 440 * Math.pow(2, (midi - 69) / 12), car = c.createOscillator(), mo = c.createOscillator(), mg = c.createGain(), vg = c.createGain();
       car.type = 'sine'; car.frequency.value = f; mo.type = 'sine'; mo.frequency.value = f;
-      const br = this.cfg.brightness, idx = f * (0.9 + 1.7 * vel) * (0.5 + br);
+      const br = this.cfg.brightness, idx = f * (0.6 + 1.1 * vel) * (0.4 + br);
       mg.gain.setValueAtTime(idx, t); mg.gain.exponentialRampToValueAtTime(Math.max(1, f * 0.12), t + 0.55);
       mo.connect(mg); mg.connect(car.frequency);
-      const a = att || 0.004, end = t + Math.max(dur, 0.12);
+      const a = att || 0.009, end = t + Math.max(dur, 0.12);
       vg.gain.setValueAtTime(0.0001, t); vg.gain.linearRampToValueAtTime(vel * 0.2, t + a);
       vg.gain.exponentialRampToValueAtTime(vel * 0.11, t + a + 0.9);
       vg.gain.setValueAtTime(vel * 0.11 * Math.exp(-Math.max(0, end - t - a) * 0.8), end); vg.gain.setTargetAtTime(0.0001, end, 0.14);
@@ -349,7 +355,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       if (this.wobG) { this.wobG.connect(car.detune); this.wobG.connect(mo.detune); }
       // tine bark
       const ti = c.createOscillator(), tg = c.createGain(); ti.type = 'sine'; ti.frequency.value = Math.min(f * 7, 9000);
-      tg.gain.setValueAtTime(vel * 0.05, t); tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.09); ti.connect(tg); tg.connect(this.keysIn);
+      tg.gain.setValueAtTime(vel * 0.02, t); tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.09); ti.connect(tg); tg.connect(this.keysIn);
       car.start(t); mo.start(t); ti.start(t); const stop = end + 0.9; car.stop(stop); mo.stop(stop); ti.stop(t + 0.12);
     }
     chordHit(t, chord, dur, vel, o) {
@@ -386,7 +392,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
           [{ b: 0, d: 1.8 }, { b: 2, d: 1.8 }],
           [{ b: 0, d: 3.8 }],
           [{ b: off, d: 1.5 }, { b: 2 + off, d: 1.3 }, { b: 3 + off, d: 0.5, next: true }]
-        ], lofiLag, 0.45, { roll: 0.022 });
+        ], lofiLag, 0.34, { roll: 0.022 });
       } else if (st.id === 'rnb') {
         this.kick(T(0), 0.78); if (chance(0.5)) this.kick(T(2.75), 0.5);
         this.snap(T(2) + 0.012, 0.5); if (chance(0.3)) this.snap(T(1) + 0.012, 0.22);
@@ -397,7 +403,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
           [{ b: 0, d: 3.9, att: 0.07 }],
           [{ b: 0, d: 2.2, att: 0.05 }, { b: 2.5, d: 1.5 }],
           [{ b: 0, d: 3.9, att: 0.09 }, { b: 3.5, d: 0.5, next: true }]
-        ], 0.01, 0.42, { roll: 0.03 });
+        ], 0.01, 0.33, { roll: 0.03 });
       } else { // funk
         const s16 = n => T(n / 4 + ((n % 2) ? sw * 0.04 : 0));
         const kicks = pick([[0, 7, 10], [0, 3, 10], [0, 6, 10, 13], [0, 3, 7, 10]]);
@@ -409,7 +415,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         if (chance(0.5)) this.bassNote(s16(15), rootM + 10 > 50 ? rootM : rootM + 10, spb * 0.2, 0.6, 'funk');
         const pats = [[0, 3, 6, 10], [3, 6, 11, 14], [0, 2, 7, 10, 12], [2, 5, 9, 13], [0, 7, 10]];
         const cells = pats.map(p => p.map(n => ({ b: n / 4, d: 0.2 })));
-        this.comp(info, cells, 0, 0.55, { roll: 0.006 });
+        this.comp(info, cells, 0, 0.4, { roll: 0.008 });
       }
     }
     comp(info, cells, lag, vel, o) {
@@ -473,15 +479,15 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       // comping (Rhodes) sits a touch behind the beat
       const O = offC;
       const cell = this.comp(info, [
-        [{ b: 0, d: 0.9, v: 0.85 }, { b: 1 + O, d: 0.45, v: 1.1, roll: 0.004 }],                  // Charleston
+        [{ b: 0, d: 0.9, v: 0.85 }, { b: 1 + O, d: 0.45, v: 1.0, roll: 0.004 }],                  // Charleston
         [{ b: O, d: 0.45, v: 1.05, roll: 0.004 }, { b: 2, d: 1.1, v: 0.85 }],                      // reverse Charleston
         [{ b: 1 + O, d: 1.5, v: 1.0 }, { b: 3 + O, d: 0.6, v: 1.05, next: true }],
         [{ b: 0, d: 3.4, v: 0.8 }],
-        [{ b: 1, d: 0.35, v: 0.95, roll: 0.003 }, { b: 2 + O, d: 0.5, v: 1.1, roll: 0.004 }],
+        [{ b: 1, d: 0.35, v: 0.95, roll: 0.003 }, { b: 2 + O, d: 0.5, v: 1.0, roll: 0.004 }],
         [{ b: 0, d: 0.9, v: 0.85 }, { b: 2 + O, d: 0.5, v: 1.05 }, { b: 3 + O, d: 0.6, v: 1.0, next: true }],
         [{ b: 3 + O, d: 0.7, v: 1.05, next: true }],
         [{ b: O, d: 0.4, v: 1.0, roll: 0.004 }, { b: 1 + O, d: 0.4, v: 0.9, roll: 0.004 }, { b: 3, d: 0.8, v: 0.9 }]
-      ], 0.012, 0.5, { roll: 0.008, jit: 0.008, drift: () => this.drift('keys', 0.003) });
+      ], 0.014, 0.36, { roll: 0.009, jit: 0.008, drift: () => this.drift('keys', 0.003) });
 
       // snare: quiet chatter on the swung eighths, sometimes answering the comping
       const snareT = b => T(b) + this.drift('sn', 0.0025) + gauss() * 0.002;
