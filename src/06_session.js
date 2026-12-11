@@ -70,15 +70,17 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       if (env.ctx && env.ctx.state !== 'running') { try { await env.ctx.resume(); } catch (e) { } }
       if (this.needsPlay() && this.cfg.input === 'mic') {
         try { await env.mic.start(); this.micOK = true; this.micOff = env.mic.onNote(n => this.onNote(n)); env.mic.onFail = m => this.micFailed(m); }
-        catch (e) { this.micOK = false; this.inputMode = 'self'; this.view.notice = 'Microphone unavailable, switched to self-grading.'; }
-      } else if (this.cfg.input === 'self') this.inputMode = 'self';
+        catch (e) { this.micOK = false; this.goMicOff('Microphone not working'); }
+      } else if (this.cfg.input === 'self') this.inputMode = this.needsPlay() ? 'off' : 'self';
       this.status = 'running';
       this.segIdx = (resumeAt != null) ? resumeAt : 0;
       this.lastTick = nowMs();
       this.tick = setInterval(() => this.onTick(), 200);
       this.beginSegment();
     }
-    micFailed(msg) { if (this.status === 'running' && this.inputMode === 'mic') { this.pause(); this.view.notice = msg + '. Session paused.'; this.emit(); } }
+    micFailed(msg) { if (this.status === 'running' && this.inputMode === 'mic') { this.goMicOff(msg); this.emit(); } }
+    // Guitar answers are only checked by the mic. Without it the session keeps running (backing included) unscored.
+    goMicOff(msg) { this.inputMode = 'off'; this.view.notice = (msg || 'Microphone not working') + '. Not scored.'; this.view.micOff = true; this.view.listening = false; }
     onTick() {
       const t = nowMs(), dt = t - this.lastTick; this.lastTick = t;
       if (this.status !== 'running') return;
@@ -105,9 +107,9 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       if (this.status !== 'paused') return;
       if (this.env.ctx && this.env.ctx.state !== 'running') { try { await this.env.ctx.resume(); } catch (e) { } }
       if (this.inputMode === 'mic' && this.env.mic && !this.env.mic.alive) {
-        try { this.env.mic.stop(); await this.env.mic.start(); this.micOff = this.env.mic.onNote(n => this.onNote(n)); } catch (e) { this.inputMode = 'self'; this.view.notice = 'Microphone unavailable, switched to self-grading.'; }
+        try { this.env.mic.stop(); await this.env.mic.start(); this.micOff = this.env.mic.onNote(n => this.onNote(n)); } catch (e) { this.goMicOff('Microphone not working'); }
       }
-      this.view.notice = null; this.status = 'running'; this.lastTick = nowMs();
+      if (this.inputMode !== 'off') this.view.notice = null; this.status = 'running'; this.lastTick = nowMs();
       const spec = this.specOf(this.seg);
       if (spec.kind === 'land' || spec.kind === 'jam') { this.landStart(true); }
       else { this.view.countdown = 3; this.emit(); this.after(900, () => { this.view.countdown = null; this.newPrompt(); }); }
@@ -147,7 +149,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     static restore(saved, env) {
       const s = new Session(saved.cfg, env); s.id = saved.id; s.cfg.id = saved.id;
       s.segState = saved.segState; s.activeMs = saved.activeMs; s.startedAt = saved.startedAt; s.segIdx = saved.segIdx; s.tiersBefore = saved.tiersBefore || {};
-      s.inputMode = saved.inputMode || s.cfg.input; s.sessBand = saved.sessBand || {}; s.status = 'paused';
+      s.inputMode = saved.inputMode || s.cfg.input; if (s.inputMode === 'self' && s.needsPlay()) s.inputMode = 'mic'; s.sessBand = saved.sessBand || {}; s.status = 'paused';
       s.seg = s.cfg.segments[s.segIdx]; s.restored = true;
       return s;
     }
@@ -302,7 +304,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     rec(extra) {
       const seg = this.seg, p = this.prompt, st = this.settings;
       const base = { t: Date.now(), s: this.id, sg: this.segIdx, u: p ? p.pl.unit : seg.unitId, k: p ? p.pl.key : 0, q: p && p.pl.q === 'minor' ? 'm' : 'M', ins: st.instrument, step: seg.stepKey || null, i: 'screen' };
-      const r = Object.assign(base, extra); CT.log.add(r); return r;
+      const r = Object.assign(base, extra); if (this.inputMode === 'off' && (r.d === 'call' || r.d === 'sweep')) return r; CT.log.add(r); return r;
     }
     completePhase(need) {
       const p = this.prompt, d0 = p.order[p.phaseIdx], ms = Math.round(nowMs() - p.phaseT);
@@ -362,7 +364,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const used = ms == null ? KNOB.playTimeout : ms;
       this.rec({ d: 'call', g: p.deg, c: ok ? 1 : 0, ms: used, e: (p.wrongNotes || []).length, n: 1, i: self ? 'self' : 'mic', p: (p.wrongNotes || []).length ? p.wrongNotes : undefined, bo: this.specOf(this.seg).mode === 'both' ? 1 : undefined });
       this.view.revealed = !ok; this.view.found = ok ? [] : p.targets.map(t => t.s + ':' + t.f);
-      this.resolve(ok, ok ? (used / 1000).toFixed(1) + ' s' : (self ? 'Missed' : 'Not heard in time'), used);
+      this.resolve(ok, ok ? (used / 1000).toFixed(1) + ' s' : this.inputMode === 'off' ? 'Not scored' : 'Not heard in time', used);
     }
     // ---- sweeps
     sweepNote(n, tPerf) {
@@ -579,6 +581,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const good = notes.filter(okNote);
       const micMode = this.inputMode === 'mic';
       const spec = this.seg;
+      if (this.inputMode === 'off') { ev.state = 'skipped'; this.segState[this.segIdx].n++; this.segState[this.segIdx].used.push({ u: this.seg.unitId, k: ev.key, q: ev.q, g: ev.deg }); return; }
       if (!micMode) {
         // self grading: ask once the landing has passed
         L.ask = ev; ev.state = 'ask'; ev.askUntil = ev.t + spb * 5; this.view.ask = true; this.emit();
@@ -629,7 +632,9 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         if (spec.kind === 'jam') { results.push({ title: seg.title || 'Jam', n: 0, jam: true, sec: Math.round(this.segState[i].usedMs / 1000) }); return; }
         const ev = CT.evalSegment(spec, atts, st);
         const r = { unitId: seg.unitId, stepKey: seg.stepKey, title: seg.title || spec.title, role: seg.role, ev, spec: { kind: spec.kind } };
-        if (this.cfg.gated && seg.stepKey && CT.stepDef(seg.stepKey)) {
+        const unscored = this.inputMode === 'off' && spec.track !== 'screen' && spec.mode !== 'screen';
+        if (unscored) { r.unscored = true; r.ev = Object.assign({}, ev, { valid: false, pass: false }); }
+        if (this.cfg.gated && seg.stepKey && CT.stepDef(seg.stepKey) && !unscored) {
           const e = CT.recordResult(prog, seg.unitId, CT.stepDef(seg.stepKey), ev, this.id, st);
           const need = CT.needFor(CT.stepDef(seg.stepKey), st); r.need = need; r.mastered = e.mastered; r.recentPass = e.sessions.slice(-need).filter(x => x.pass).length;
           if (spec.kind === 'land' && ev.valid && ev.pass) {
