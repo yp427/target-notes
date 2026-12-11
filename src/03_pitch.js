@@ -26,7 +26,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     if (tau < 0) {
       let m = 1, mt = -1;
       for (let t = tauMin; t < tauMax; t++) if (cm[t] < m) { m = cm[t]; mt = t; }
-      if (mt < 0 || m > 0.3) return null;
+      if (mt < 0 || m > 0.35) return null;
       tau = mt;
     }
     let t2 = tau;
@@ -70,10 +70,10 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       }
       if (this.pend) {
         const p = this.pend; p.frames++;
-        if (rms < this.gate * 0.6 && p.frames > 3) { this.pend = null; return; }
+        if (rms < this.gate * 0.4 && p.frames > 3) { this.pend = null; return; }
         if (p.frames >= 2) {
           const r = yin(buf, this.sr);
-          if (r && r.clarity > 0.78) p.est.push(r.midi);
+          if (r && r.clarity > 0.72) p.est.push(r.midi);
         }
         const e = p.est;
         let done = false, midi = null;
@@ -95,6 +95,15 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   }
 
   // ---- microphone input (browser) -----------------------------------------
+  const SENS = { low: 1.6, normal: 1, high: 0.55, max: 0.3 };
+  // level meter position on a -60..0 dBFS scale, so a quiet phone mic still moves it
+  // minimum gate while the backing plays: above speaker bleed, never so high that a measured guitar note is ignored
+  function bleedGate(st) {
+    if (!st.bleedRms) return 0;
+    const g = st.bleedRms * 1.8;
+    return Math.min(g, st.playRms ? st.playRms * 0.35 : 0.03);
+  }
+  function levelPct(rms) { if (!(rms > 0)) return 0; return Math.max(0, Math.min(100, (20 * Math.log10(rms) + 60) / 60 * 100)); }
   class MicInput {
     constructor(ctx, getSettings) {
       this.ctx = ctx; this.getSettings = getSettings; this.stream = null; this.src = null; this.an = null;
@@ -113,7 +122,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       this.buf = new Float32Array(this.an.fftSize);
       const st = this.getSettings();
       this.tracker = new Tracker({
-        sampleRate: this.ctx.sampleRate, gate: Math.max(st.gate, this.minGate),
+        sampleRate: this.ctx.sampleRate, gate: this.effGate(),
         onNote: n => { n.t = n.t - (this.getSettings().micOffsetMs || 0) / 1000; this.listeners.forEach(f => f(n)); },
         onLevel: (r, t) => this.levelListeners.forEach(f => f(r, t))
       });
@@ -129,7 +138,10 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       return true;
     }
     fail(msg) { if (this.onFail) this.onFail(msg); }
-    setMinGate(g) { this.minGate = g; if (this.tracker) this.tracker.setGate(Math.max(this.getSettings().gate, g)); }
+    // gate actually used: calibrated gate scaled by the sensitivity setting, raised only for backing bleed
+    effGate() { const st = this.getSettings(); return Math.max(st.gate * (SENS[st.micSens] || 1), this.minGate); }
+    refreshGate() { if (this.tracker) this.tracker.setGate(this.effGate()); }
+    setMinGate(g) { this.minGate = g; this.refreshGate(); }
     onNote(f) { this.listeners.push(f); return () => { this.listeners = this.listeners.filter(x => x !== f); }; }
     onLevel(f) { this.levelListeners.push(f); return () => { this.levelListeners = this.levelListeners.filter(x => x !== f); }; }
     get alive() {
@@ -147,11 +159,12 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       return new Promise(res => {
         const vals = [];
         const off = this.onLevel(r => vals.push(r));
-        setTimeout(() => { off(); vals.sort((a, b) => a - b); res(vals.length ? vals[Math.floor(vals.length * 0.9)] : 0); }, ms || 1200);
+        // median, so a single bump or breath during the quiet window does not push the gate up
+        setTimeout(() => { off(); vals.sort((a, b) => a - b); res(vals.length ? vals[Math.floor(vals.length * 0.5)] : 0); }, ms || 1200);
       });
     }
   }
 
-  Object.assign(CT, { yin, Tracker, MicInput });
+  Object.assign(CT, { yin, Tracker, MicInput, levelPct, bleedGate, MIC_SENS: SENS });
   if (typeof module !== 'undefined') module.exports = CT;
 })();

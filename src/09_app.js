@@ -245,6 +245,7 @@
     h += `<h2>Instrument</h2><div class="card"><div class="field" style="margin-top:0"><label>Guitar</label>${seg('set', 'instrument', [['acoustic', 'Acoustic'], ['electric', 'Electric']], st.instrument)}</div><div class="small">Acoustic keeps every position at or below fret ${st.acousticLimit}. Electric goes up to fret ${st.electricLimit}. Positions that touch open strings are left out.</div>${range('electricLimit', 'Electric highest fret', 12, 22, 1)}</div>`;
     h += `<h2>Listening</h2><div class="card"><div class="field" style="margin-top:0"><label>How guitar answers are checked</label>${seg('set', 'input', [['mic', 'Mic listens'], ['self', 'I mark them']], st.input)}</div>${micReady() ? '' : `<div class="notice">${MIC_NOTE}</div>`}
       <button class="btn block" data-act="calibrate">Calibrate microphone</button><div class="small" style="margin-top:8px">${st.calibrated ? 'Calibrated. Use headphones for the backing track so the mic hears only your guitar.' : 'Run the calibration once, with the guitar plugged in or the phone near the guitar.'}</div>
+      <div class="field"><label>Mic sensitivity</label>${seg('set', 'micSens', [['low', 'Low'], ['normal', 'Normal'], ['high', 'High'], ['max', 'Max']], st.micSens)}</div><div class="small">Raise it if soft notes are missed. Lower it if the mic picks up notes you did not play.</div>
       ${range('micOffsetMs', 'Timing offset', -150, 250, 5, RANGEFMT.micOffsetMs)}
       <div class="field"><label>Backing keys while the mic is on</label>${seg('set', 'keysWithMic', [['on', 'Full'], ['quiet', 'Quiet'], ['off', 'Muted']], st.keysWithMic)}</div>
       ${sw('strictOctave', 'Strict octave', 'Landings must fall within the position pitch range; sweeps must match octave')}</div>`;
@@ -303,8 +304,9 @@
     if (sh.type === 'cal') {
       const c = A.cal;
       return `<div class="sheet"><h3>Calibrate microphone</h3><div class="sub">Four quick checks. Use headphones if you want the backing track in your ears.</div><div class="hr"></div>
+        <div class="small">Hold the phone where it will sit while you practise, ideally 20 to 40 cm from the sound hole or amp, mic end facing the guitar.</div>
         <div class="field"><label>1. Room noise</label><button class="btn block" data-act="cal-noise">Measure (stay quiet)</button><div class="small" id="cal1" style="margin-top:6px">${c.noise || ''}</div></div>
-        <div class="field"><label>2. Play a note</label><button class="btn block" data-act="cal-note">Listen for 10 seconds</button><div class="det" style="margin-top:6px"><b id="calnote">–</b><span id="calcents"></span><div class="lvl"><i id="callvl"></i></div></div></div>
+        <div class="field"><label>2. Play notes</label><button class="btn block" data-act="cal-note">Listen for 10 seconds</button><div class="det" style="margin-top:6px"><b id="calnote">–</b><span id="calcents"></span><div class="lvl gated"><i id="callvl"></i><u id="calgate"></u></div></div><div class="small" id="cal2" style="margin-top:6px">${c.note || 'The white tick on the meter is the note gate. Notes must reach past it.'}</div></div>
         <div class="field"><label>3. Backing bleed</label><button class="btn block" data-act="cal-bleed">Play backing and measure</button><div class="small" id="cal3" style="margin-top:6px">${c.bleed || ''}</div></div>
         <div class="field"><label>4. Timing, tap-along</label><button class="btn block" data-act="cal-timing">Play any note on each click (8 clicks)</button><div class="small" id="cal4" style="margin-top:6px">${c.timing || ''}</div></div>
         <button class="btn primary block" data-act="close-sheet">Done</button></div>`;
@@ -336,7 +338,7 @@
     A.session = s; A.lastSig = ''; A.landSig = ''; A.boardSig = '';
     wakeLock(true); render(); renderSession(s.view, s);
     if (resumeSaved) { s.emit(); return; }
-    s.start().then(() => { A.mic.onLevel(rms => { const el = $('#lvl'); if (el) el.style.width = Math.min(100, rms * 900) + '%'; }); s.emit(); });
+    s.start().then(() => { A.mic.onLevel(rms => { const el = $('#lvl'); if (el) el.style.width = CT.levelPct(rms) + '%'; }); s.emit(); });
     if (!A.raf) A.raf = requestAnimationFrame(frame);
   }
   function sessDone(results, s) { A.result = { results, session: s }; wakeLock(false); A.session = null; render(); window.scrollTo(0, 0); $('#view').scrollTop = 0; }
@@ -501,17 +503,45 @@
   }
 
   // ------------------------------------------------------------------ calibration
+  const GATE_MIN = 0.0015, GATE_MAX = 0.05;
+  function gateText() { return 'Note gate ' + (A.settings.gate * 1000).toFixed(1) + '.'; }
+  function gateMark(id) { const m = $(id); if (m) m.style.left = CT.levelPct(A.mic.effGate()) + '%'; }
   async function calNoise() {
     ensureAudio(); const el = () => $('#cal1');
-    try { await A.mic.start(); el().textContent = 'Measuring…'; const floor = await A.mic.measureNoise(1600); A.settings.gate = Math.max(0.012, Math.min(0.09, floor * 4)); A.settings.calibrated = true; CT.saveSettings(A.settings); A.cal.noise = 'Noise floor ' + (floor * 1000).toFixed(1) + '. Note gate set to ' + (A.settings.gate * 1000).toFixed(0) + '.'; el().textContent = A.cal.noise; }
+    try {
+      await A.mic.start(); el().textContent = 'Measuring…'; const floor = await A.mic.measureNoise(1600);
+      A.settings.noiseRms = floor;
+      A.settings.gate = Math.max(GATE_MIN, Math.min(GATE_MAX, floor * 3));
+      if (A.settings.playRms) A.settings.gate = Math.min(A.settings.gate, A.settings.playRms * 0.3);
+      A.settings.calibrated = true; CT.saveSettings(A.settings); A.mic.refreshGate();
+      A.cal.noise = 'Noise floor ' + (floor * 1000).toFixed(1) + '. ' + gateText(); el().textContent = A.cal.noise; gateMark('#calgate');
+    }
     catch (e) { el().textContent = 'Microphone not available: ' + e.message; }
   }
   async function calNote() {
     ensureAudio();
     try { await A.mic.start(); } catch (e) { $('#calnote').textContent = '!'; return; }
-    const off = A.mic.onNote(n => { const a = $('#calnote'); if (a) { a.textContent = CT.noteName(n.midi); $('#calcents').textContent = (n.cents > 0 ? '+' : '') + n.cents + '¢'; } });
-    const off2 = A.mic.onLevel(r => { const l = $('#callvl'); if (l) l.style.width = Math.min(100, r * 900) + '%'; });
-    setTimeout(() => { off(); off2(); }, 10000);
+    const hits = []; let peak = 0; gateMark('#calgate');
+    if ($('#cal2')) $('#cal2').textContent = 'Listening. Play single notes at your normal strength, on low and high strings.';
+    const off = A.mic.onNote(n => { hits.push(n.rms); const a = $('#calnote'); if (a) { a.textContent = CT.noteName(n.midi); $('#calcents').textContent = (n.cents > 0 ? '+' : '') + n.cents + '¢'; } });
+    const off2 = A.mic.onLevel(r => { peak = Math.max(peak, r); const l = $('#callvl'); if (l) l.style.width = CT.levelPct(r) + '%'; });
+    setTimeout(() => {
+      off(); off2(); const st = A.settings; let msg;
+      if (hits.length >= 2) {
+        hits.sort((a, b) => a - b); const play = hits[Math.floor(hits.length / 2)];
+        st.playRms = play;
+        // gate sits well under your playing level and above the room
+        const want = Math.max((st.noiseRms || 0) * 2, Math.min(st.gate, play * 0.25));
+        st.gate = Math.max(GATE_MIN, Math.min(want, GATE_MAX, play * 0.4));
+        st.calibrated = true; CT.saveSettings(st); A.mic.refreshGate();
+        msg = 'Heard ' + hits.length + ' notes. Playing level ' + (play * 1000).toFixed(0) + '. ' + gateText();
+      } else if (peak > 0) {
+        // sound reached the mic but no notes registered: drop the gate under what was heard
+        st.playRms = peak; st.gate = Math.max(GATE_MIN, Math.min(st.gate, peak * 0.2)); CT.saveSettings(st); A.mic.refreshGate();
+        msg = hits.length ? 'Only one note heard. Gate lowered to ' + (st.gate * 1000).toFixed(1) + '. Run this again.' : 'No notes heard. Gate lowered to ' + (st.gate * 1000).toFixed(1) + '. Move the phone closer to the sound hole and run this again.';
+      } else msg = 'The mic sent no sound. Check Safari microphone permission.';
+      A.cal.note = msg; if ($('#cal2')) $('#cal2').textContent = msg; gateMark('#calgate');
+    }, 10000);
   }
   async function calBleed() {
     ensureAudio(); const el = $('#cal3');
@@ -586,7 +616,7 @@
     if (act === 'bg') { if (e.target === el) { A.sheet = null; renderSheet(); } return; }
     switch (act) {
       case 'tab': A.tab = d.v; render(); break;
-      case 'set': { const v = parseV(d.v); setS(d.k, v); if (d.k === 'quality' || d.k === 'input' || d.k === 'style') { render(); } else render(); break; }
+      case 'set': { const v = parseV(d.v); setS(d.k, v); if (d.k === 'micSens' && A.mic) A.mic.refreshGate(); if (d.k === 'quality' || d.k === 'input' || d.k === 'style') { render(); } else render(); break; }
       case 'pick-path': A.pathway = d.v; setS('pathway', d.v); A.tab = 'practice'; A.free.drill = null; render(); $('#view').scrollTop = 0; break;
       case 'change-path': A.pathway = null; A.sheet = null; renderSheet(); render(); break;
       case 'toggle': setS(d.k, !getS(d.k)); if (A.sheet) renderSheet(); render(); break;
