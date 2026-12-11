@@ -117,7 +117,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
 
   // ---------------------------------------------------------------- styles
   const STYLES = {
-    jazz: { id: 'jazz', name: 'Jazz', base: 62, step: 7, swing: 1.0, lp: 3600, trem: 0.18, tremRate: 4.2, wobble: 0, wet: 0.28, vinyl: false, desc: 'Swing ride, walking bass, Rhodes comping' },
+    jazz: { id: 'jazz', name: 'Jazz', base: 62, step: 7, swing: 1.0, lp: 3600, trem: 0.18, tremRate: 4.2, wobble: 0, wet: 0.36, room: 0.22, vinyl: false, desc: 'Swing ride, walking bass, Rhodes comping' },
     lofi: { id: 'lofi', name: 'Lo-fi', base: 62, step: 5, swing: 0.45, lp: 1900, trem: 0.1, tremRate: 3.1, wobble: 9, wet: 0.35, vinyl: true, desc: 'Dusty, laid back, tape wobble' },
     rnb: { id: 'rnb', name: 'Dreamy R&B', base: 56, step: 4, swing: 0.2, lp: 2600, trem: 0.28, tremRate: 2.4, wobble: 5, wet: 0.5, vinyl: false, desc: 'Slow, spacious, long Rhodes' },
     funk: { id: 'funk', name: 'Funk', base: 84, step: 5, swing: 0.1, lp: 4200, trem: 0.05, tremRate: 5, wobble: 0, wet: 0.14, vinyl: false, desc: 'Tight 16ths, syncopated kick, stabs' }
@@ -166,9 +166,9 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       return b;
     }
-    makeIR(sec, decay) {
-      const c = this.ctx, len = Math.floor(c.sampleRate * sec), b = c.createBuffer(2, len, c.sampleRate);
-      for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay); }
+    makeIR(sec, decay, pre) {
+      const c = this.ctx, len = Math.floor(c.sampleRate * sec), b = c.createBuffer(2, len, c.sampleRate), p0 = Math.floor((pre || 0) * c.sampleRate);
+      for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = p0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay); }
       return b;
     }
     // cfg: {style, levels:{drums,bass,keys}, mute:{...}, brightness, reverb, vinyl, keysGain (mic duck 0..1)}
@@ -190,6 +190,17 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const conv = c.createConvolver(); conv.buffer = this.ir; const wet = c.createGain(); wet.gain.value = st.wet * (cfg.reverb / 0.35);
       trem.connect(conv); conv.connect(wet); wet.connect(master);
       const dr = c.createGain(); dr.gain.value = 0.12; this.drums.connect(dr); dr.connect(conv);
+      if (st.room) {
+        // short, darkened room so the kit and bass sit in a space instead of dry in the speaker
+        if (!this.roomIR) this.roomIR = this.makeIR(1.1, 3.6, 0.008);
+        const room = c.createConvolver(); room.buffer = this.roomIR;
+        const rlp = c.createBiquadFilter(); rlp.type = 'lowpass'; rlp.frequency.value = 5200;
+        const rhp = c.createBiquadFilter(); rhp.type = 'highpass'; rhp.frequency.value = 160;
+        const rg = c.createGain(); rg.gain.value = st.room * (cfg.reverb / 0.35);
+        const ds = c.createGain(); ds.gain.value = 1; this.drums.connect(ds); ds.connect(room);
+        const bs = c.createGain(); bs.gain.value = 0.35; this.bass.connect(bs); bs.connect(room);
+        room.connect(rhp); rhp.connect(rlp); rlp.connect(rg); rg.connect(master);
+      }
       if (st.wobble) {
         this.wob = c.createOscillator(); this.wob.frequency.value = 0.45; this.wobG = c.createGain(); this.wobG.gain.value = st.wobble;
         this.wob.connect(this.wobG); this.wob.start();
@@ -197,7 +208,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       this.master = master; this.lfo = lfo; this.nodes = [lfo, this.wob];
       this.prevVoicing = null; this.style = st;
       // jazz feel state lives for the whole tune: sticks or brushes, walking or two-feel, timing drift
-      this.barNo = 0; this.brushes = null; this.walkFeel = null; this.bassPrev = null; this.bassPlanned = null;
+      this.barNo = 0; this.brushes = null; this.walkFeel = null; this.sprinkled = false; this.bassPrev = null; this.bassPlanned = null;
       this.drifts = {}; this.lastCell = -1; this.pendingCrash = false;
       if (st.vinyl && cfg.vinyl) {
         const n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true;
@@ -276,13 +287,13 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       // left-hand circle: a swell of filtered noise across the beat
       const c = this.ctx, n = this.noiseSrc(t, dur + 0.1), f = c.createBiquadFilter(), g = c.createGain();
       f.type = 'bandpass'; f.Q.value = 0.8; f.frequency.setValueAtTime(2200, t); f.frequency.linearRampToValueAtTime(3400, t + dur * 0.6); f.frequency.linearRampToValueAtTime(2600, t + dur);
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.09, t + dur * 0.55); g.gain.linearRampToValueAtTime(v * 0.03, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.045, t + dur * 0.55); g.gain.linearRampToValueAtTime(v * 0.015, t + dur);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.08);
       n.connect(f); f.connect(g); g.connect(this.drums);
     }
     brush(t, v) {
       const c = this.ctx, n = this.noiseSrc(t, 0.4), f = c.createBiquadFilter(), g = c.createGain();
-      f.type = 'bandpass'; f.frequency.value = 3800; f.Q.value = 0.6; this.env(g, t, v * 0.24, 0.006, 0.16); n.connect(f); f.connect(g); g.connect(this.drums);
+      f.type = 'bandpass'; f.frequency.value = 3800; f.Q.value = 0.6; this.env(g, t, v * 0.12, 0.006, 0.14); n.connect(f); f.connect(g); g.connect(this.drums);
     }
     shaker(t, v) {
       const c = this.ctx, n = this.noiseSrc(t, 0.1), f = c.createBiquadFilter(), g = c.createGain();
@@ -301,6 +312,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       this.env(g, t, accent ? 0.5 : 0.32, 0.001, 0.05); o.connect(g); g.connect(this.master || c.destination); o.start(t); o.stop(t + 0.08);
     }
     bassNote(t, midi, dur, v, style) {
+      if (style === 'jazz') return this.uprightNote(t, midi, dur, v);
       const c = this.ctx, f = 440 * Math.pow(2, (midi - 69) / 12), o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
       o.type = style === 'funk' ? 'sawtooth' : (style === 'rnb' ? 'sine' : 'triangle'); o.frequency.value = f;
       lp.type = 'lowpass'; lp.frequency.value = style === 'funk' ? 520 : (style === 'jazz' ? 420 : 330);
@@ -309,6 +321,19 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       g.gain.exponentialRampToValueAtTime(v * 0.38, t + Math.min(dur, 0.4)); g.gain.setTargetAtTime(0.0001, t + dur * 0.92, 0.05);
       o.connect(lp); lp.connect(g); g.connect(this.bass); o.start(t); o.stop(t + dur + 0.4);
       if (style !== 'funk') { const s = c.createOscillator(), sg = c.createGain(); s.type = 'sine'; s.frequency.value = f; sg.gain.value = 0.5; s.connect(sg); sg.connect(g); s.start(t); s.stop(t + dur + 0.4); }
+    }
+    uprightNote(t, midi, dur, v) {
+      // round upright: mostly sine, a little triangle for the pluck, fast decay so notes separate
+      const c = this.ctx, f = 440 * Math.pow(2, (midi - 69) / 12), g = c.createGain(), lp = c.createBiquadFilter();
+      lp.type = 'lowpass'; lp.Q.value = 0.7; lp.frequency.setValueAtTime(300 + 700 * v, t); lp.frequency.setTargetAtTime(260, t + 0.005, 0.05);
+      const end = t + Math.max(0.12, dur * 0.82);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.85, t + 0.007);
+      g.gain.exponentialRampToValueAtTime(v * 0.32, t + 0.16); g.gain.exponentialRampToValueAtTime(v * 0.12, Math.max(t + 0.17, end));
+      g.gain.setTargetAtTime(0.0001, end, 0.025);
+      const s = c.createOscillator(); s.type = 'sine'; s.frequency.value = f;
+      const tr = c.createOscillator(), tg = c.createGain(); tr.type = 'triangle'; tr.frequency.value = f; tg.gain.value = 0.35;
+      s.connect(g); tr.connect(tg); tg.connect(lp); lp.connect(g); g.connect(this.bass);
+      const stop = end + 0.2; s.start(t); tr.start(t); s.stop(stop); tr.stop(stop);
     }
     rhodes(t, midi, dur, vel, att) {
       const c = this.ctx, f = 440 * Math.pow(2, (midi - 69) / 12), car = c.createOscillator(), mo = c.createOscillator(), mg = c.createGain(), vg = c.createGain();
@@ -421,11 +446,11 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const pos = this.barNo % 4, phraseEnd = pos === 3;
       const dyn = 0.94 + 0.04 * pos;                     // lift toward the end of each 4-bar phrase
       if (this.brushes == null) this.brushes = chance(bpm < 76 ? 0.4 : 0.15);
-      if (this.cfg.variety === 0) this.walkFeel = !!info.walking;
-      else if (this.walkFeel == null || this.barNo % 8 === 0) {
-        if (this.walkFeel == null) this.walkFeel = chance(0.5);
-        else this.walkFeel = this.walkFeel ? chance(0.85) : chance(0.75);
-      }
+      // one bass feel for the whole play, with an occasional single bar of the other (never two in a row)
+      if (this.walkFeel == null) this.walkFeel = this.cfg.variety === 0 ? !!info.walking : chance(0.5);
+      const sprinkle = this.barNo > 0 && !this.sprinkled && chance(this.cfg.variety === 0 ? 0.05 : 0.08);
+      this.sprinkled = sprinkle;
+      const walkNow = sprinkle ? !this.walkFeel : this.walkFeel; this.walkNow = walkNow;
       const br = this.brushes;
       const rideT = b => T(b) + this.drift('ride', 0.0022) + gauss() * 0.0015;
       const vary = (v, sd) => clamp(v * dyn * (1 + gauss() * (sd || 0.07)), 0.02, 1);
@@ -460,7 +485,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
 
       // snare: quiet chatter on the swung eighths, sometimes answering the comping
       const snareT = b => T(b) + this.drift('sn', 0.0025) + gauss() * 0.002;
-      const tap = (b, v) => br ? this.brush(snareT(b), v * 1.4) : this.snare(snareT(b), v, v < 0.3);
+      const tap = (b, v) => br ? this.brush(snareT(b), v * 1.2) : this.snare(snareT(b), v, v < 0.3);
       for (let b = 0; b < 4; b++) {
         if (phraseEnd && b === 3) continue;
         if (chance(0.14)) tap(b + off, vary(0.13, 0.25));
@@ -481,7 +506,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       }
 
       // bass
-      if (this.walkFeel) this.walkBass(info, T, off); else this.twoFeel(info, T, off);
+      if (walkNow) this.walkBass(info, T, off); else this.twoFeel(info, T, off);
       this.barNo++;
     }
     bassAt(b, T) { return T(b) - 0.004 + this.drift('bass', 0.002) + gauss() * 0.0015; } // bassist sits slightly on top
@@ -505,7 +530,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const rake = chance(0.15) ? (chance(0.5) ? 2 : 3) : -1;   // triplet pickup into beat 3 or 4
       line.forEach((m, i) => {
         const v = clamp((i === 0 ? 0.86 : 0.8) * (1 + gauss() * 0.06), 0.5, 1);
-        const d = (rake === i + 1) ? 0.6 : (chance(0.12) ? 0.7 : 0.95);
+        const d = (rake === i + 1) ? 0.55 : (chance(0.15) ? 0.65 : 0.85);
         this.bassNote(this.bassAt(i, T), m, spb * d, v, 'jazz');
       });
       if (rake > 0) this.bassNote(this.bassAt(rake - 1 / 3, T), chance(0.5) ? line[rake] : line[rake - 1], spb * 0.28, 0.42, 'jazz');

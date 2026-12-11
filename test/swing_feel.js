@@ -28,12 +28,13 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
         const bi = bar % loop.bars; let ci = 0; loop.chords.forEach((c, i) => { if (bi >= c.startBar) ci = i; });
         const c = loop.chords[ci], nb = (bi + 1) % loop.bars; let nci = 0; loop.chords.forEach((x, i) => { if (nb >= x.startBar) nci = i; });
         band.scheduleBar({ t0: curBar.t0, spb, chord: c, next: loop.chords[nci], barIn: bi - c.startBar, chordBarsLeft: c.bars - (bi - c.startBar), swing: 1, sustain: false, walking: Math.random() < 0.5, brush: Math.random() < 0.5 });
-        feel.push((band.brushes ? 'B' : 'S') + (band.walkFeel ? 'W' : '2')); cells.push(band.lastCell);
+        feel.push((band.brushes ? 'B' : 'S') + (band.walkFeel ? 'W' : '2') + (band.walkNow === band.walkFeel ? '' : '*')); cells.push(band.lastCell);
       }
       const off = CT.swingFrac(1, spb);
       for (let i = 1; i < bars; i++) {
         if (feel[i][0] !== feel[0][0]) fail(tempo + ': sticks/brushes changed mid-tune');
-        if (feel[i][1] !== feel[i - 1][1] && i % 8 !== 0) fail(tempo + ': bass feel changed at bar ' + i);
+        if (feel[i][1] !== feel[0][1]) fail(tempo + ': main bass feel changed at bar ' + i);
+        if (feel[i][2] && feel[i - 1][2]) fail(tempo + ': two off-feel bars in a row at ' + i);
         if (cells[i] === cells[i - 1]) fail(tempo + ': comp cell repeated at bar ' + i);
       }
       let worstRide = 0, worstBass = 0, skips = 0;
@@ -47,6 +48,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
         }
         if (e.k === 'bassNote' && Math.abs(beat - Math.round(beat)) < 0.1) worstBass = Math.max(worstBass, Math.abs(e.t - (e.bar.t0 + Math.round(beat) * spb)));
       });
+      if (feel.filter(x => x[2]).length > bars / 4) fail(tempo + ': too many off-feel bars');
       if (worstRide > 0.02) fail(tempo + ': ride drift ' + worstRide);
       if (worstBass > 0.025) fail(tempo + ': bass drift ' + worstBass);
       if (feel[0][0] === 'S' && skips < bars) fail(tempo + ': too few skip notes ' + skips);
