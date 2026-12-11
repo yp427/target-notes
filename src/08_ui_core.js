@@ -49,8 +49,9 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     }
     // fret numbers
     for (let f = lo; f <= hi; f++) {
-      if (vert) g += `<text x="20" y="${yOf(f) + 5}" fill="#5f6b79" font-size="13" font-weight="600" text-anchor="middle">${f}</text>`;
-      else g += `<text x="${xOf(f)}" y="${top + 5 * sp + 24}" fill="#5f6b79" font-size="13" font-weight="600" text-anchor="middle">${f}</text>`;
+      const hl = o.hlFret === f, fx = vert ? 20 : xOf(f), fy = vert ? yOf(f) : top + 5 * sp + 19;
+      if (hl) g += `<circle cx="${fx}" cy="${fy}" r="13" fill="${DEGHEX.R}"/>`;
+      g += `<text x="${fx}" y="${fy + 5}" fill="${hl ? '#0a0c0f' : '#5f6b79'}" font-size="13" font-weight="${hl ? 800 : 600}" text-anchor="middle">${f}</text>`;
     }
     // dots
     dots.forEach(d => {

@@ -19,9 +19,9 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
   await page.screenshot({ path: '/tmp/s_settings.png' });
   await page.click('[data-act="tab"][data-v="practice"]'); await page.waitForTimeout(200);
   // start packet
-  await page.click('[data-act="change-path"]'); await page.waitForTimeout(200); await page.click('[data-act="pick-path"][data-v="guitar"]'); await page.waitForTimeout(200); await page.screenshot({ path: '/tmp/s_home_guitar.png' });
-  await page.click('[data-act="change-path"]'); await page.waitForTimeout(200); await page.click('[data-act="pick-path"][data-v="screen"]'); await page.waitForTimeout(200);
-  await page.click('[data-act="start-screen"]'); await page.waitForTimeout(1500);
+  await page.click('[data-act="pick-path"][data-v="guitar"]'); await page.waitForTimeout(200); await page.screenshot({ path: '/tmp/s_home_guitar.png' });
+  await page.click('[data-act="pick-path"][data-v="screen"]'); await page.waitForTimeout(200);
+  await page.click('[data-act="start-screen"]'); await page.waitForTimeout(300); await page.click('[data-act="coach-go"]'); await page.waitForTimeout(1500);
   await page.screenshot({ path: '/tmp/s_sess1.png' });
   // solve prompts by tapping targets
   for (let i = 0; i < 3; i++) {

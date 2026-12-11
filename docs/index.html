@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Target Notes</title>
+<title>targetnote</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a0c0f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Target Notes">
-<meta name="claude:search" content="Target Notes is a guitar practice app for learning the root, third and fifth of each CAGED chord shape. You pick a Screen or Guitar pathway; it quizzes you on a fretboard diagram, listens through the microphone, and has you land chord tones over a synthesized jazz, lo-fi, R&B or funk backing track. It logs every attempt and summarizes progress by day, week and month. Dark, minimal, phone-first layout.">
+<meta name="apple-mobile-web-app-title" content="targetnote">
+<meta name="claude:search" content="targetnote is a guitar practice app for learning the root, third and fifth of each CAGED chord shape. You pick a Screen or Guitar pathway; it quizzes you on a fretboard diagram, listens through the microphone, and has you land chord tones over a synthesized jazz, lo-fi, R&B or funk backing track. It logs every attempt and summarizes progress by day, week and month. Dark, minimal, phone-first layout.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0c0f'/%3E%3Ccircle cx='20' cy='20' r='7' fill='%23f6b73c'/%3E%3Ccircle cx='32' cy='34' r='7' fill='%234cc2ff'/%3E%3Ccircle cx='44' cy='46' r='7' fill='%23b58cff'/%3E%3C/svg%3E">
 <style>
 :root{--bg:#0a0c0f;--panel:#12161b;--panel2:#181d24;--line:#232a33;--text:#e9eef4;--dim:#8794a4;--dim2:#5d6877;--acc:#3ddbb0;--accd:#0f3b30;--R:#f6b73c;--T:#4cc2ff;--F:#b58cff;--bad:#ff6b7a;--good:#3ddbb0;--r:16px;
@@ -173,6 +173,127 @@ select{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
 .boardwrap .staffwrap svg{max-width:none;max-height:none;width:auto;height:auto}
 .boardwrap svg.staffcard{width:100%;max-width:440px;height:auto}
 .bpmbox{width:76px;min-height:40px;padding:0 8px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-size:16px;font-weight:700;text-align:center}
+/* ---- low-text UI kit ---- */
+.ic{flex:0 0 auto;display:block}
+.gl{--s:28px;width:var(--s);height:var(--s);border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:calc(var(--s)*.46);color:#0a0c0f;flex:0 0 auto;line-height:1;letter-spacing:-.02em}
+.gl-R{background:var(--R)}.gl-3{background:var(--T)}.gl-5{background:var(--F)}.gl-q{background:#e9eef4}
+.gl.done{opacity:.4}.gl.next{opacity:.5}
+.gl.cur{box-shadow:0 0 0 4px var(--bg),0 0 0 6px currentColor}.gl-R.cur{color:#0a0c0f;box-shadow:0 0 0 4px var(--bg),0 0 0 6px var(--R)}.gl-3.cur{box-shadow:0 0 0 4px var(--bg),0 0 0 6px var(--T)}.gl-5.cur{box-shadow:0 0 0 4px var(--bg),0 0 0 6px var(--F)}
+.glseq{display:inline-flex;align-items:center;gap:4px}.glseq.tight{gap:2px}
+.glsep{color:var(--dim);font-size:16px;font-weight:700}
+.ring{position:relative;flex:0 0 auto}.ring svg{display:block}.ring svg circle{transition:stroke-dashoffset .25s linear}
+.ring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.stepper{display:flex;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:14px;height:48px;flex:1}
+.stepper button{width:46px;height:46px;display:flex;align-items:center;justify-content:center}
+.stepper .v{flex:1;text-align:center;line-height:1}.stepper .v b{display:block;font-size:20px}.stepper .v span{font-size:9.5px;color:var(--dim);font-weight:700;letter-spacing:.08em}
+.ipill{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--dim);font-size:12px;font-weight:700;white-space:nowrap}
+.ipill.big{padding:9px 14px;font-size:14px;color:var(--text)}
+.caps{text-transform:uppercase;letter-spacing:.09em;font-weight:700}.tiny{font-size:10px;color:var(--dim)}
+.xbtn{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--dim);border-radius:12px;flex:0 0 auto}
+.pico{width:52px;height:52px;border-radius:14px;background:var(--accd);color:var(--acc);display:flex;align-items:center;justify-content:center;flex:0 0 auto}.pico.sm{width:36px;height:36px;border-radius:10px}
+/* title */
+.title .logo{gap:7px}
+.ptiles{display:flex;gap:10px}
+.ptile{flex:1;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px 14px;display:flex;flex-direction:column;gap:12px}
+.ptile.last{border-color:#1c5a4a}.ptile:active{transform:scale(.98)}
+.ptile b{font-size:20px}
+.pbadges{display:flex;flex-direction:column;gap:6px}.pbadges span{display:flex;align-items:center;gap:7px;color:var(--dim);font-size:12px;font-weight:600}
+.howstrip{display:flex;gap:8px}
+.howc{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px 6px 10px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.howpic{height:118px;display:flex;align-items:center;justify-content:center;width:100%}
+.howboard{height:118px}.howboard svg{height:100%;width:auto;display:block}
+.howchord{display:flex;flex-direction:column;align-items:center;gap:6px}.howchord b{font-size:26px}.howchord span{padding:3px 8px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font-size:10px;font-weight:700;color:var(--dim)}
+.howcap{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;text-align:left;line-height:1.2}.howcap span{width:18px;height:18px;border-radius:50%;background:var(--panel2);color:var(--dim);font-size:11px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.glegend{display:flex;gap:16px;justify-content:center;margin:12px 0 4px;font-size:13px;font-weight:600;color:var(--dim)}.glegend span{display:flex;align-items:center;gap:6px}
+/* home */
+.hhead{display:flex;align-items:center;gap:8px;margin-bottom:12px}.hhead h1{font-size:23px;margin:0}
+.streak{display:flex;align-items:center;gap:3px;color:var(--R);font-size:13px;font-weight:700}
+.ptoggle{display:flex;gap:3px;padding:3px;background:var(--panel2);border:1px solid var(--line);border-radius:12px}
+.ptoggle button{width:42px;height:36px;border-radius:9px;color:var(--dim);display:flex;align-items:center;justify-content:center}.ptoggle button.on{background:var(--accd);color:var(--acc)}
+.pausedc{display:flex;align-items:center;gap:10px}
+.herotop{display:flex;align-items:center;gap:14px}
+.herot{font-size:21px;font-weight:800;letter-spacing:-.01em;margin:2px 0 6px}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.heropic{width:64px;display:flex;justify-content:center;flex:0 0 auto}.heropic .gl{--s:60px!important}
+.ctlrow{display:flex;gap:10px;margin:14px 0 12px}.ctlrow .seg{flex:1.2;height:48px;align-items:stretch}
+.card.hero .btn.primary,.sheet .btn.primary{min-height:52px;font-size:16px}
+.passes{display:flex;flex-direction:column;align-items:center;gap:5px}
+.bigpips{display:flex;gap:5px}.bigpips i{width:12px;height:12px;border-radius:50%;border:2px solid var(--line);display:block}.bigpips i.p{background:var(--acc);border-color:var(--acc)}
+.lvgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.lvtile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 4px 9px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.lvtile.wide{grid-column:span 2}.lvtile.cur{border-color:var(--acc);background:#0f2a24}.lvtile.lock{opacity:.5}
+.lvb{display:flex;align-items:center;gap:3px;font-size:12px;font-weight:700;color:var(--dim)}.lvb.ok,.lvb.now{color:var(--acc)}
+.postrack{display:flex;align-items:center;margin:0 0 12px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.postrack::-webkit-scrollbar{display:none}
+.pline{flex:1 0 6px;height:2px;background:var(--line);display:block}
+.pnode{flex:0 0 auto;border-radius:50%}.pnode span{font-size:13px;font-weight:800;color:var(--dim)}.pnode span.two{font-size:10px}
+.pnode.on span{color:var(--text)}.pnode.on .ring{border-radius:50%;box-shadow:0 0 0 2px var(--acc)}.pnode.lock{opacity:.45}
+.micstrip{display:flex;align-items:center;gap:10px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--dim);font-size:13px;font-weight:600;margin-bottom:4px;text-align:left}
+.micstrip i{width:8px;height:8px;border-radius:50%;display:block}.micstrip i.ok{background:var(--acc)}.micstrip i.warn{background:var(--R)}
+h2 .ic{display:inline-block;vertical-align:-2px;margin-right:2px}
+.stgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sttile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 4px 9px;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:96px}
+.sttile.cur{border-color:var(--acc);background:#0f2a24}.sttile.lock{opacity:.45}
+.stpic{height:30px;display:flex;align-items:center}.picon{color:var(--text);display:flex}
+.stlab{font-size:12px;font-weight:700}
+.stpips{display:flex;gap:3px;color:var(--dim);min-height:12px;align-items:center}.stpips i{width:7px;height:7px;border-radius:50%;background:var(--line);display:block}.stpips i.p{background:var(--acc)}
+.notice .ic{display:inline-block;vertical-align:-3px}
+/* coach */
+.sheet.coach{padding-top:14px}
+.coachpic{display:flex;flex-direction:column;align-items:center;gap:14px;margin:6px 0 12px}
+.coachseq{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;color:var(--text)}.coachseq.sweep{align-items:flex-end}
+.coachboard{height:250px}.coachboard svg{height:100%;width:auto;display:block}
+.coachstaff{width:100%;max-width:360px}.coachstaff svg{width:100%;height:auto;display:block}
+.coachchips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:18px 0 4px}
+.coachpips{display:flex;gap:8px}.coachpips i{width:18px;height:18px;border-radius:50%;background:var(--acc);display:block}
+.coachline{text-align:center;font-size:20px;font-weight:800;letter-spacing:-.01em}
+.coachsub{text-align:center;font-size:13px;color:var(--dim);margin-top:4px}
+.pager{display:flex;justify-content:center;gap:6px;margin:14px 0}.pager i{width:6px;height:6px;border-radius:3px;background:var(--line);display:block}.pager i.on{width:22px;background:var(--acc)}
+.beatpic{display:flex;gap:14px;align-items:center}.beatpic i{width:14px;height:14px;border-radius:50%;background:var(--line);display:flex;align-items:center;justify-content:center}.beatpic i.one{width:auto;height:auto;background:none}
+/* session */
+.shead{gap:10px}
+.prog{flex:1;min-width:0}
+.ticks{display:flex;gap:3px}.ticks i{flex:1;height:4px;border-radius:2px;background:var(--line);display:block}.ticks i.d{background:var(--acc)}.ticks i.c{background:var(--text)}
+.iconbtn{color:var(--text)}
+.toast{display:flex;align-items:center;gap:8px;background:#3a2f12;color:var(--R);border-radius:12px;padding:9px 12px;font-size:13px;font-weight:600;margin:4px 0}
+.cchips{display:flex;justify-content:center;gap:8px;margin:4px 0 12px}
+.cchip{display:flex;align-items:baseline;gap:6px;padding:6px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line);color:var(--dim);font-weight:600;font-size:14px}.cchip b{font-size:24px;color:var(--text);font-weight:800}
+.goal{display:flex;justify-content:center;align-items:center;min-height:56px}
+.found{display:flex;justify-content:center;gap:5px;margin-top:10px;min-height:8px}.found i{width:8px;height:8px;border-radius:50%;background:var(--line);display:block}
+.found i.gl-R{background:var(--R)}.found i.gl-3{background:var(--T)}.found i.gl-5{background:var(--F)}
+.microw{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px 10px;margin-top:6px}
+.microw .micic{color:var(--acc)}.microw.off .micic{color:var(--bad)}
+.lvbars{flex:1;display:flex;align-items:center;gap:3px;height:30px;overflow:hidden}.lvbars i{flex:1;max-width:5px;height:3px;border-radius:2px;background:#2c5c51;display:block}.lvbars i.hi{background:var(--acc)}
+.microw.off .lvbars i{background:var(--line)}
+.heard{min-width:34px;text-align:center;font-size:19px}.heard.ok{color:var(--acc)}.heard.bad{color:var(--bad)}
+.btn .ic{margin:0 -2px}
+.gbtn{min-height:68px!important}.gbtn.picked{border-color:var(--text)}
+.ovgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;max-width:340px}.ovgrid .btn{min-width:0!important;flex-direction:column;gap:5px;padding:10px 4px;font-size:12px}
+.ltgt{display:flex;align-items:center;justify-content:center;gap:12px}.lchord{font-size:24px;font-weight:800}
+/* results */
+.rhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.rring{display:flex;flex-direction:column;align-items:center;gap:8px;margin:4px 0 16px}
+.rbig{font-size:44px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.rstat{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:800;color:var(--dim);letter-spacing:.04em}.rstat.ok{color:var(--acc)}.rstat.warn{color:var(--R)}
+.rmark{display:flex;align-items:center;gap:6px}.rmark i{width:10px;height:10px;border-radius:50%;border:2px solid var(--text);display:block}
+.rstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.rstats div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:3px}
+.rstats span{color:var(--dim)}.rstats span.fl{color:var(--R)}.rstats b{font-size:20px}.rstats small{font-size:11px;color:var(--dim);font-weight:600}
+.rbars{display:flex;align-items:center;gap:6px}.vert{writing-mode:vertical-rl;transform:rotate(180deg)}
+.rb,.hb{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px}.rb span,.hb span{font-size:11px;font-weight:700;color:var(--dim)}
+.rbt,.hbt{height:60px;width:20px;border-radius:6px;background:var(--panel2);display:flex;align-items:flex-end;overflow:hidden}.rbt i,.hbt i{display:block;width:100%;border-radius:6px}
+.hbars{display:flex;gap:4px;margin-top:12px}
+.rrow{display:flex;align-items:center;gap:10px}
+.card.rrow{padding:12px 14px}
+.unl{display:flex;align-items:center;gap:12px;background:#0f2a24;border-color:#1c5a4a;color:var(--acc)}.unl b{color:var(--text)}
+.rneed{display:flex;align-items:center;gap:8px;justify-content:center;margin:4px 0 10px}
+.rbtns{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+.r3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.r3 .btn{flex-direction:column;gap:5px;padding:10px 0;font-size:12px;min-height:64px}
+.iconbtn svg.ic{fill:none}
+.pills .bigpips{align-self:center;margin-left:4px}
+.howpic,.howboard{height:150px}
+.howpic,.howboard{height:auto;min-height:118px;width:100%}
+.howboard svg{width:100%!important;height:auto!important}
 /* band options pop-up */
 .so .so-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}.so .so-head h3{flex:1;margin:0}
 .so svg,.so-sum svg,.gearbtn svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -199,7 +320,7 @@ select{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
 .so-sum{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);color:var(--text)}
 .so-sum b{font-size:22px}.so-sum .so-ics{display:flex;gap:6px;flex:1;color:var(--acc)}.so-sum .so-ics svg{width:26px;height:26px}
 .so-sum .so-gear svg{width:24px;height:24px;color:var(--dim)}
-.gearbtn{margin-left:auto}.gearbtn svg{width:22px;height:22px}
+.gearbtn svg{width:22px;height:22px}
 
 [hidden]{display:none!important}
 #sessroot{position:absolute;inset:0;z-index:5}
@@ -487,13 +608,13 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   function exportAll() {
     logFlush();
     return JSON.stringify({
-      app: 'target-notes', version: 1, exported: new Date().toISOString(),
+      app: 'targetnote', version: 1, exported: new Date().toISOString(),
       settings: get('settings', {}), log: logAll(), sessions: sessions(), progress: progress(), tiers: tiers(), styleOpts: get('styleOpts', {})
     });
   }
   function importAll(text) {
     const o = JSON.parse(text);
-    if (!o || (o.app !== 'target-notes' && o.app !== 'chord-tones')) throw new Error('Not a Target Notes export');
+    if (!o || (o.app !== 'targetnote' && o.app !== 'target-notes' && o.app !== 'chord-tones')) throw new Error('Not a targetnote export');
     set('settings', o.settings || {}); logReplace(o.log || []); set('sessions', o.sessions || []);
     set('progress', o.progress || {}); set('tiers', o.tiers || {});
     if (o.styleOpts && CT.setAllStyleOpts) CT.setAllStyleOpts(o.styleOpts);
@@ -1681,15 +1802,17 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       if (env.ctx && env.ctx.state !== 'running') { try { await env.ctx.resume(); } catch (e) { } }
       if (this.needsPlay() && this.cfg.input === 'mic') {
         try { await env.mic.start(); this.micOK = true; this.micOff = env.mic.onNote(n => this.onNote(n)); env.mic.onFail = m => this.micFailed(m); }
-        catch (e) { this.micOK = false; this.inputMode = 'self'; this.view.notice = 'Microphone unavailable, switched to self-grading.'; }
-      } else if (this.cfg.input === 'self') this.inputMode = 'self';
+        catch (e) { this.micOK = false; this.goMicOff('Microphone not working'); }
+      } else if (this.cfg.input === 'self') this.inputMode = this.needsPlay() ? 'off' : 'self';
       this.status = 'running';
       this.segIdx = (resumeAt != null) ? resumeAt : 0;
       this.lastTick = nowMs();
       this.tick = setInterval(() => this.onTick(), 200);
       this.beginSegment();
     }
-    micFailed(msg) { if (this.status === 'running' && this.inputMode === 'mic') { this.pause(); this.view.notice = msg + '. Session paused.'; this.emit(); } }
+    micFailed(msg) { if (this.status === 'running' && this.inputMode === 'mic') { this.goMicOff(msg); this.emit(); } }
+    // Guitar answers are only checked by the mic. Without it the session keeps running (backing included) unscored.
+    goMicOff(msg) { this.inputMode = 'off'; this.view.notice = (msg || 'Microphone not working') + '. Not scored.'; this.view.micOff = true; this.view.listening = false; }
     onTick() {
       const t = nowMs(), dt = t - this.lastTick; this.lastTick = t;
       if (this.status !== 'running') return;
@@ -1716,9 +1839,9 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       if (this.status !== 'paused') return;
       if (this.env.ctx && this.env.ctx.state !== 'running') { try { await this.env.ctx.resume(); } catch (e) { } }
       if (this.inputMode === 'mic' && this.env.mic && !this.env.mic.alive) {
-        try { this.env.mic.stop(); await this.env.mic.start(); this.micOff = this.env.mic.onNote(n => this.onNote(n)); } catch (e) { this.inputMode = 'self'; this.view.notice = 'Microphone unavailable, switched to self-grading.'; }
+        try { this.env.mic.stop(); await this.env.mic.start(); this.micOff = this.env.mic.onNote(n => this.onNote(n)); } catch (e) { this.goMicOff('Microphone not working'); }
       }
-      this.view.notice = null; this.status = 'running'; this.lastTick = nowMs();
+      if (this.inputMode !== 'off') this.view.notice = null; this.status = 'running'; this.lastTick = nowMs();
       const spec = this.specOf(this.seg);
       if (spec.kind === 'land' || spec.kind === 'jam') { this.landStart(true); }
       else { this.view.countdown = 3; this.emit(); this.after(900, () => { this.view.countdown = null; this.newPrompt(); }); }
@@ -1758,7 +1881,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     static restore(saved, env) {
       const s = new Session(saved.cfg, env); s.id = saved.id; s.cfg.id = saved.id;
       s.segState = saved.segState; s.activeMs = saved.activeMs; s.startedAt = saved.startedAt; s.segIdx = saved.segIdx; s.tiersBefore = saved.tiersBefore || {};
-      s.inputMode = saved.inputMode || s.cfg.input; s.sessBand = saved.sessBand || {}; s.status = 'paused';
+      s.inputMode = saved.inputMode || s.cfg.input; if (s.inputMode === 'self' && s.needsPlay()) s.inputMode = 'mic'; s.sessBand = saved.sessBand || {}; s.status = 'paused';
       s.seg = s.cfg.segments[s.segIdx]; s.restored = true;
       return s;
     }
@@ -1913,7 +2036,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     rec(extra) {
       const seg = this.seg, p = this.prompt, st = this.settings;
       const base = { t: Date.now(), s: this.id, sg: this.segIdx, u: p ? p.pl.unit : seg.unitId, k: p ? p.pl.key : 0, q: p && p.pl.q === 'minor' ? 'm' : 'M', ins: st.instrument, step: seg.stepKey || null, i: 'screen' };
-      const r = Object.assign(base, extra); CT.log.add(r); return r;
+      const r = Object.assign(base, extra); if (this.inputMode === 'off' && (r.d === 'call' || r.d === 'sweep')) return r; CT.log.add(r); return r;
     }
     completePhase(need) {
       const p = this.prompt, d0 = p.order[p.phaseIdx], ms = Math.round(nowMs() - p.phaseT);
@@ -1973,7 +2096,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const used = ms == null ? KNOB.playTimeout : ms;
       this.rec({ d: 'call', g: p.deg, c: ok ? 1 : 0, ms: used, e: (p.wrongNotes || []).length, n: 1, i: self ? 'self' : 'mic', p: (p.wrongNotes || []).length ? p.wrongNotes : undefined, bo: this.specOf(this.seg).mode === 'both' ? 1 : undefined });
       this.view.revealed = !ok; this.view.found = ok ? [] : p.targets.map(t => t.s + ':' + t.f);
-      this.resolve(ok, ok ? (used / 1000).toFixed(1) + ' s' : (self ? 'Missed' : 'Not heard in time'), used);
+      this.resolve(ok, ok ? (used / 1000).toFixed(1) + ' s' : this.inputMode === 'off' ? 'Not scored' : 'Not heard in time', used);
     }
     // ---- sweeps
     sweepNote(n, tPerf) {
@@ -2190,6 +2313,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const good = notes.filter(okNote);
       const micMode = this.inputMode === 'mic';
       const spec = this.seg;
+      if (this.inputMode === 'off') { ev.state = 'skipped'; this.segState[this.segIdx].n++; this.segState[this.segIdx].used.push({ u: this.seg.unitId, k: ev.key, q: ev.q, g: ev.deg }); return; }
       if (!micMode) {
         // self grading: ask once the landing has passed
         L.ask = ev; ev.state = 'ask'; ev.askUntil = ev.t + spb * 5; this.view.ask = true; this.emit();
@@ -2240,7 +2364,9 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         if (spec.kind === 'jam') { results.push({ title: seg.title || 'Jam', n: 0, jam: true, sec: Math.round(this.segState[i].usedMs / 1000) }); return; }
         const ev = CT.evalSegment(spec, atts, st);
         const r = { unitId: seg.unitId, stepKey: seg.stepKey, title: seg.title || spec.title, role: seg.role, ev, spec: { kind: spec.kind } };
-        if (this.cfg.gated && seg.stepKey && CT.stepDef(seg.stepKey)) {
+        const unscored = this.inputMode === 'off' && spec.track !== 'screen' && spec.mode !== 'screen';
+        if (unscored) { r.unscored = true; r.ev = Object.assign({}, ev, { valid: false, pass: false }); }
+        if (this.cfg.gated && seg.stepKey && CT.stepDef(seg.stepKey) && !unscored) {
           const e = CT.recordResult(prog, seg.unitId, CT.stepDef(seg.stepKey), ev, this.id, st);
           const need = CT.needFor(CT.stepDef(seg.stepKey), st); r.need = need; r.mastered = e.mastered; r.recentPass = e.sessions.slice(-need).filter(x => x.pass).length;
           if (spec.kind === 'land' && ev.valid && ev.pass) {
@@ -2489,8 +2615,9 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     }
     // fret numbers
     for (let f = lo; f <= hi; f++) {
-      if (vert) g += `<text x="20" y="${yOf(f) + 5}" fill="#5f6b79" font-size="13" font-weight="600" text-anchor="middle">${f}</text>`;
-      else g += `<text x="${xOf(f)}" y="${top + 5 * sp + 24}" fill="#5f6b79" font-size="13" font-weight="600" text-anchor="middle">${f}</text>`;
+      const hl = o.hlFret === f, fx = vert ? 20 : xOf(f), fy = vert ? yOf(f) : top + 5 * sp + 19;
+      if (hl) g += `<circle cx="${fx}" cy="${fy}" r="13" fill="${DEGHEX.R}"/>`;
+      g += `<text x="${fx}" y="${fy + 5}" fill="${hl ? '#0a0c0f' : '#5f6b79'}" font-size="13" font-weight="${hl ? 800 : 600}" text-anchor="middle">${f}</text>`;
     }
     // dots
     dots.forEach(d => {
@@ -2571,6 +2698,140 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   const fmtDate = t => { const d = new Date(t); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
 
   CT.ui = { $, $$, esc, DEGCOL, DEGHEX, boardSVG, staffStrip, staffCard, toneName, spell, boardOrient, fmtMs, pct, mmss, fmtDate, isLandscape };
+  if (typeof module !== 'undefined') module.exports = CT;
+})();
+
+'use strict';
+var CT = (typeof CT !== 'undefined') ? CT : {};
+(function () {
+  // Visual building blocks for the low-text UI: icons, degree glyphs, rings, steppers, coach cards.
+  const U = CT.ui, esc = U.esc;
+  const P = {
+    pause: '<rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7"/><circle cx="12" cy="17" r=".7" fill="currentColor"/>',
+    phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+    tap: '<path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M12 10.5a1.5 1.5 0 0 1 3 0V12a1.5 1.5 0 0 1 3 0v3a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L4 14.5a1.5 1.5 0 0 1 2.4-1.8L9 15"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+    micoff: '<path d="M15 10V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.6 2.5"/><path d="M5.5 11a6.5 6.5 0 0 0 10.6 5M18.4 12.5c.1-.5.1-1 .1-1.5M12 17.5V21M4 4l16 16"/>',
+    clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2.5h4"/>',
+    noclock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4M5 5l14 14"/>',
+    band: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+    play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+    unlock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 7.7-1.5"/>',
+    retry: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/>',
+    list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>',
+    home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
+    target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+    flame: '<path d="M12 21c-3.9 0-6.5-2.6-6.5-6 0-3.6 3-5.4 3.5-9 2.4 1.5 3.5 3.6 3.5 5.5 1-.6 1.6-1.7 1.8-3 1.9 1.6 4.2 3.8 4.2 6.5 0 3.4-2.6 6-6.5 6z"/>',
+    minus: '<path d="M6 12h12"/>', plus: '<path d="M6 12h12M12 6v12"/>',
+    metro: '<path d="M9 3h6l4 18H5z"/><path d="M12 15l5-8M7.5 15h9"/>',
+    sweep: '<path d="M4 18l5-6 4 3 7-9"/><circle cx="4" cy="18" r="1.5" fill="currentColor"/><circle cx="20" cy="6" r="1.5" fill="currentColor"/>',
+    chev: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>',
+    bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+    swap: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>',
+    // acoustic guitar: headstock, neck, figure-eight body, sound hole, bridge
+    guitar: '<g transform="rotate(38 12 12)"><rect x="10.6" y="0.6" width="2.8" height="3" rx=".7"/><path d="M11.3 3.6v6.3M12.7 3.6v6.3"/><path d="M12 9.7c-2.3 0-3.8 1.4-3.8 3.2 0 1.2.8 1.8.8 2.6 0 .8-1.8 1.7-1.8 3.7 0 2.6 2.2 4.3 4.8 4.3s4.8-1.7 4.8-4.3c0-2-1.8-2.9-1.8-3.7 0-.8.8-1.4.8-2.6 0-1.8-1.5-3.2-3.8-3.2z"/><circle cx="12" cy="16" r="1.4"/><path d="M10.5 20.2h3"/></g>'
+  };
+  function I(name, size, cls) {
+    return `<svg class="ic${cls ? ' ' + cls : ''}" aria-hidden="true" width="${size || 22}" height="${size || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${P[name] || ''}</svg>`;
+  }
+  // A coloured degree disc: R, 3 (or b3), 5
+  function glyph(d, q, size, cls) {
+    const lab = CT.degLabel(d, q || 'major');
+    return `<span class="gl gl-${d}${cls ? ' ' + cls : ''}" style="--s:${size || 28}px">${esc(lab)}</span>`;
+  }
+  // Degree order such as R > 3. cur is the active index, done marks earlier ones.
+  function seqGlyph(order, q, size, cur) {
+    return `<span class="glseq">${order.map((d, i) => (i ? '<span class="glsep">›</span>' : '') + glyph(d, q, size, cur == null ? '' : i < cur ? 'done' : i === cur ? 'cur' : 'next')).join('')}</span>`;
+  }
+  function ring(frac, size, stroke, color, mark, inner, id) {
+    const r = (size - stroke) / 2, C = 2 * Math.PI * r, off = C * (1 - Math.max(0, Math.min(1, frac)));
+    let m = '';
+    if (mark != null) { const a = -Math.PI / 2 + 2 * Math.PI * mark; m = `<circle cx="${(size / 2 + r * Math.cos(a)).toFixed(1)}" cy="${(size / 2 + r * Math.sin(a)).toFixed(1)}" r="${stroke / 2 + 2}" fill="var(--bg)" stroke="var(--text)" stroke-width="2"/>`; }
+    return `<div class="ring" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${stroke}"/><circle ${id ? `id="${id}"` : ''} cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color || 'var(--acc)'}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" data-c="${C.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/>${m}</svg><div class="in">${inner || ''}</div></div>`;
+  }
+  function stepper(act, val, label) {
+    return `<div class="stepper"><button data-act="${act}" data-dir="-1" aria-label="Fewer ${label}">${I('minus', 20)}</button><div class="v"><b>${val}</b><span>${esc(label.toUpperCase())}</span></div><button data-act="${act}" data-dir="1" aria-label="More ${label}">${I('plus', 20)}</button></div>`;
+  }
+  function pill(icon, text, cls) { return `<span class="ipill${cls ? ' ' + cls : ''}">${icon ? I(icon, 14) : ''}${text}</span>`; }
+
+  // Short labels and pictures for each step
+  const RUNG_SHORT = { 1: '1 chord', 2: 'I–IV', 3: 'ii–V–I', 4: '4 chords' };
+  function stepFace(s, q) {
+    if (s.kind === 'task') return { pic: seqGlyph(s.tasks, q, s.tasks.length > 2 ? 22 : 24), label: '' };
+    if (s.kind === 'degree') return s.degs.length === 1 ? { pic: glyph(s.degs[0], q, 30), label: 'Play' } : { pic: `<span class="glseq tight">${s.degs.map(d => glyph(d, q, 20)).join('')}</span>`, label: 'Any' };
+    if (s.kind === 'sweep') return { pic: `<span class="picon">${I('sweep', 26)}</span>`, label: 'Sweep' };
+    if (s.kind === 'land') {
+      const top = s.plan === 'fixed' ? glyph(s.deg, q, 26) : `<span class="picon">${I(s.plan === 'live' ? 'bolt' : 'metro', 24)}</span>`;
+      return { pic: top, label: RUNG_SHORT[s.rung] };
+    }
+    return { pic: '', label: s.title };
+  }
+
+  // ------------------------------------------------------------------ coach cards
+  // Example position for pictures: A major, E shape (frets 4 to 8)
+  function examplePl() { return CT.placement('E', 9, 'major', { limit: 15 }); }
+  function lowestRootFret(pl) { const rs = CT.tonesByDeg(pl, 'R').sort((a, b) => a.midi - b.midi); return rs.length ? rs[0].f : null; }
+  function coachBoard(degs, tapDeg) {
+    const pl = examplePl(); if (!pl) return '';
+    const dots = [];
+    degs.forEach(d => CT.tonesByDeg(pl, d).forEach(t => dots.push({ s: t.s, f: t.f, kind: 'found', deg: t.deg, label: CT.degLabel(t.deg, 'major') })));
+    if (tapDeg) { const t = CT.tonesByDeg(pl, tapDeg)[0]; if (t) dots.push({ s: t.s, f: t.f, kind: 'hint', deg: tapDeg, label: '' }); }
+    return U.boardSVG({ pl, orient: 'v', dots, hlFret: lowestRootFret(pl) });
+  }
+  function beatsPic(deg, q) {
+    return `<div class="beatpic">${[0, 1, 2, 3].map(i => `<i class="${i === 0 ? 'one' : ''}">${i === 0 ? glyph(deg, q, 34) : ''}</i>`).join('')}</div>`;
+  }
+  function coachPages(s, st) {
+    const q = 'major', pages = [];
+    const pass = (st.accPct || 90) + '%';
+    if (s.kind === 'task') {
+      const od = s.tasks, w = d => CT.degWordPlural(d, q);
+      const line = od.length === 1 ? 'Tap all the ' + w(od[0]) : 'All the ' + od.map(w).join(', then ');
+      pages.push({ pic: `<div class="coachseq">${seqGlyph(od, q, 46)}</div><div class="coachboard">${coachBoard(od.slice(0, -1), od[od.length - 1])}</div>`, line, sub: 'The highlighted fret number is the lowest root.' });
+      pages.push({ pic: `<div class="coachchips">${pill('target', pass + ' to pass', 'big')}${pill('noclock', 'Untimed', 'big')}${pill('eye', 'Show = miss', 'big')}</div>`, line: 'Pass to unlock the next level' });
+      return pages;
+    }
+    const need = st.sessionsNeeded || 2, secs = ((st.speedMs + 500) / 1000).toFixed(1) + ' s';
+    if (s.kind === 'degree') {
+      const d = s.degs.length === 1 ? s.degs[0] : '3';
+      pages.push({ pic: `<div class="coachseq">${s.degs.length === 1 ? glyph(d, q, 72) : `<span class="glseq">${s.degs.map(x => glyph(x, q, 52)).join('')}</span>`}</div><div class="coachstaff">${U.staffCard({ sym: 'A', mark: { deg: d, label: CT.degLabel(d, q) } })}</div>`, line: s.degs.length === 1 ? 'Play a ' + CT.degWord(d, q) + ' in the shape' : 'Play the tone that’s called', sub: 'The mic listens. Show me reveals it and counts as a miss.' });
+    } else if (s.kind === 'sweep') {
+      pages.push({ pic: `<div class="coachseq sweep">${['R', '3', '5', 'R', '3', '5'].map((d, i) => glyph(d, q, 34 + i * 3)).join('')}</div>`, line: 'Every note of one degree, low to high, then back down', sub: 'The mic ticks each note off as it hears it.' });
+    } else if (s.kind === 'land') {
+      const d = s.plan === 'fixed' ? s.deg : '3';
+      pages.push({ pic: `<div class="coachseq">${I('band', 40)}</div>${beatsPic(d, q)}`, line: s.plan === 'fixed' ? 'Land the ' + CT.degWord(d, q) + ' on beat 1' : s.plan === 'live' ? 'Targets appear two beats early. Land them on beat 1' : 'Read the target ahead. Land it on beat 1', sub: 'Follow the chart. Hit the note as it crosses the green line.' });
+    }
+    pages.push({ pic: `<div class="coachchips">${pill('target', pass, 'big')}${s.kind === 'land' ? pill('metro', '170 ms', 'big') : pill('clock', secs, 'big')}${pill('mic', 'Mic', 'big')}</div><div class="coachpips">${Array.from({ length: need }, () => '<i></i>').join('')}</div>`, line: need + ' passing session' + (need > 1 ? 's in a row' : '') + ' to master it' });
+    return pages;
+  }
+  function coachHTML(sh, st) {
+    const s = CT.stepDef(sh.k); if (!s) return '';
+    const pages = coachPages(s, st), i = Math.min(sh.page || 0, pages.length - 1), pg = pages[i], last = i === pages.length - 1;
+    const dots = pages.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+    const go = sh.then ? (last ? `<button class="btn primary grow" data-act="coach-go">${I('play', 18)}${sh.then === 'resume' ? 'Back to it' : 'Start'}</button>` : `<button class="btn primary grow" data-act="coach-page" data-v="${i + 1}">Next${I('chev', 18)}</button>`)
+      : (last ? `<button class="btn primary grow" data-act="close-sheet">Got it</button>` : `<button class="btn primary grow" data-act="coach-page" data-v="${i + 1}">Next${I('chev', 18)}</button>`);
+    const back = i > 0 ? `<button class="btn" data-act="coach-page" data-v="${i - 1}" aria-label="Back">${I('back', 18)}</button>` : (sh.then === 'start' ? `<button class="btn" data-act="coach-go">Skip</button>` : '');
+    return `<div class="sheet coach"><div class="row"><div class="grow small caps">${esc(s.title)}</div><button class="xbtn" data-act="${sh.then === 'resume' ? 'coach-go' : 'close-sheet'}" aria-label="Close">${I('x', 20)}</button></div>
+      <div class="coachpic">${pg.pic}</div><div class="coachline">${esc(pg.line)}</div>${pg.sub ? `<div class="coachsub">${esc(pg.sub)}</div>` : ''}
+      <div class="pager">${dots}</div><div class="row">${back}${go}</div></div>`;
+  }
+
+  // ------------------------------------------------------------------ title "how it works" pictures
+  function howStrip() {
+    const pl = examplePl(); if (!pl) return '';
+    const hl = lowestRootFret(pl);
+    const all = pl.tones.map(t => ({ s: t.s, f: t.f, kind: 'found', deg: t.deg, label: CT.degLabel(t.deg, 'major') }));
+    const cell = (n, pic, cap) => `<div class="howc"><div class="howpic">${pic}</div><div class="howcap"><span>${n}</span>${cap}</div></div>`;
+    return `<div class="howstrip">${cell(1, '<div class="howchord"><b>A</b><span>E shape</span></div>', 'Get a chord')}${cell(2, `<div class="howboard">${U.boardSVG({ pl, orient: 'v', dots: [], hlFret: hl })}</div>`, 'See the shape')}${cell(3, `<div class="howboard">${U.boardSVG({ pl, orient: 'v', dots: all, hlFret: hl })}</div>`, 'Find the tones')}</div>`;
+  }
+  const legend = () => `<div class="glegend"><span>${glyph('R', 'major', 16)}Root</span><span>${glyph('3', 'major', 16)}3rd</span><span>${glyph('5', 'major', 16)}5th</span></div>`;
+
+  CT.kit = { I, glyph, seqGlyph, ring, stepper, pill, stepFace, coachHTML, coachPages, howStrip, legend, RUNG_SHORT };
   if (typeof module !== 'undefined') module.exports = CT;
 })();
 
@@ -2728,82 +2989,81 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   function qualityLabel(q) { return q === 'major' ? 'Major' : q === 'minor' ? 'Minor' : 'Mix'; }
   const PATHS = {
     screen: { name: 'Screen', line: 'Tap chord tones on a fretboard diagram. No guitar needed.' },
-    guitar: { name: 'Guitar', line: 'Play chord tones on your guitar. The app listens through the mic, or you mark each answer yourself.' }
+    guitar: { name: 'Guitar', line: 'Play chord tones on your guitar. The app listens through the mic.' }
   };
   const micReady = () => !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-  const MIC_NOTE = 'The mic only works when the app is opened from an https web address. Here it will switch to self-grading: you play the note, then tap Got it or Missed.';
+  const MIC_NOTE = 'The mic needs the app opened from its https address. Without it the backing still plays, unscored.';
   const LEGEND = `<div class="legend"><span><i style="background:var(--R)"></i>Root</span><span><i style="background:var(--T)"></i>3rd</span><span><i style="background:var(--F)"></i>5th</span></div>`;
   function titleHTML() {
-    let h = `<div class="title"><div class="logo"><i style="background:var(--R)"></i><i style="background:var(--T)"></i><i style="background:var(--F)"></i></div><h1>Target Notes</h1>
-      <div class="sub" style="font-size:15px">Learn where the root, 3rd and 5th of every chord sit inside the five CAGED shapes.</div></div>`;
+    const K = CT.kit, I = K.I, st = A.settings;
+    let h = `<div class="title"><div class="logo">${K.glyph('R', 'major', 30)}${K.glyph('3', 'major', 30)}${K.glyph('5', 'major', 30)}</div><h1>targetnote</h1><div class="sub" style="font-size:15px">Chord tones inside CAGED shapes.</div></div>`;
     const act = CT.activeStore.get();
-    if (act) h += `<div class="card"><div class="row"><div class="grow"><b>Session paused</b><div class="small">${esc(act.cfg.title || 'Practice')}</div></div><button class="btn primary sm" data-act="resume-active">Resume</button><button class="btn sm ghost" data-act="drop-active">✕</button></div></div>`;
-    h += `<h2>Choose your pathway</h2>`;
-    ['screen', 'guitar'].forEach(k => {
-      const P = PATHS[k];
-      h += `<button class="card path${A.settings.pathway === k ? ' last' : ''}" data-act="pick-path" data-v="${k}"><div class="row"><div class="grow"><b style="font-size:19px">${P.name}</b><div class="sub" style="margin-top:3px">${P.line}</div></div><span class="small" style="font-size:20px">›</span></div></button>`;
-    });
-    h += `<h2>How it works</h2><div class="card read">
-      <p>Each question names a chord, like <b>A major</b>, and a CAGED shape, like <b>E shape</b>. The diagram shows the frets that shape covers. Strings run left to right from low E to high e, and fret numbers are on the side.</p>
-      <p>Your job is to find the chord tones inside that window. Colours stay the same everywhere:</p>${LEGEND}
-      <p>Each session is a set number of prompts, 20 by default, which you can change before you start. Screen levels are untimed: score 90% or better to pass. On Guitar, timing counts: each note has to be played promptly, and landings over the band have to hit the beat.</p>
-      <p>You can switch pathway any time from the Practice tab.</p></div>`;
+    if (act) h += pausedCard(act);
+    const tile = (k, icon, name, badges) => `<button class="ptile${st.pathway === k ? ' last' : ''}" data-act="pick-path" data-v="${k}"><span class="pico">${I(icon, 30)}</span><b>${name}</b><span class="pbadges">${badges.map(b => `<span>${I(b[0], 16)}${b[1]}</span>`).join('')}</span></button>`;
+    h += `<h2>Pick a pathway</h2><div class="ptiles">${tile('screen', 'phone', 'Screen', [['tap', 'Tap the diagram'], ['noclock', 'Untimed'], ['check', st.accPct + '% to pass']])}${tile('guitar', 'guitar', 'Guitar', [['mic', 'Mic listens'], ['clock', 'Timed'], ['band', 'Backing band']])}</div>`;
+    h += `<h2>How it works</h2>${K.howStrip()}${K.legend()}`;
     return h;
   }
+  function pausedCard(act) {
+    const I = CT.kit.I;
+    return `<div class="card pausedc"><span class="pico sm">${I('pause', 18)}</span><div class="grow"><b>Paused</b><div class="small">${esc(act.cfg.title || 'Practice')}</div></div><button class="btn primary sm" data-act="resume-active">${I('play', 16)}Resume</button><button class="xbtn" data-act="drop-active" aria-label="Discard">${I('x', 18)}</button></div>`;
+  }
+  function pathToggle(path) {
+    const I = CT.kit.I;
+    return `<div class="ptoggle"><button class="${path === 'screen' ? 'on' : ''}" data-act="pick-path" data-v="screen" aria-label="Screen pathway">${I('phone', 18)}</button><button class="${path === 'guitar' ? 'on' : ''}" data-act="pick-path" data-v="guitar" aria-label="Guitar pathway">${I('guitar', 20)}</button></div>`;
+  }
   function homeHTML() {
+    const K = CT.kit, I = K.I;
     const st = A.settings, prog = CT.progressStore.get(), act = CT.activeStore.get();
-    const path = A.pathway || 'screen', P = PATHS[path];
+    const path = A.pathway || 'screen';
     const S = CT.summarize({ log: CT.log.all(), sessions: CT.sessionsStore.all(), days: 7 });
-    let h = `<div class="row"><div class="grow"><h1>Target Notes</h1><div class="sub">${P.name} pathway${S.streak ? ' · ' + S.streak + '-day streak' : ''}</div></div><button class="btn sm" data-act="change-path">Switch to ${path === 'screen' ? 'Guitar' : 'Screen'}</button></div><div class="sep"></div>`;
-    if (act) {
-      const seg = act.cfg.segments[act.segIdx] || act.cfg.segments[0];
-      h += `<div class="card"><div class="row"><div class="grow"><b>Session paused</b><div class="small">${esc(act.cfg.title || 'Practice')}</div></div><button class="btn primary sm" data-act="resume-active">Resume</button><button class="btn sm ghost" data-act="drop-active">✕</button></div></div>`;
-    }
-    const countField = `<div class="field"><label>Prompts</label>${seg('set', 'promptCount', COUNTS.map(c => [c, String(c)]), st.promptCount)}</div>`;
-    const qualField = `<div class="field"><label>Chord quality</label>${seg('set', 'quality', [['major', 'Major'], ['minor', 'Minor'], ['mix', 'Mix']], st.quality)}</div>`;
+    const q = st.quality === 'minor' ? 'minor' : 'major';
+    let h = `<div class="hhead"><h1>targetnote</h1>${S.streak ? `<span class="streak">${I('flame', 16)}${S.streak}</span>` : ''}<div class="grow"></div>${pathToggle(path)}</div>`;
+    if (act) h += pausedCard(act);
+    const help = k => `<button class="xbtn" data-act="coach" data-k="${k}" aria-label="How it works">${I('help', 22)}</button>`;
     if (path === 'screen') {
       const fs = CT.screenFrontier(prog);
       if (fs) {
         const s0 = CT.stepDef(fs.stepKey), done = CT.SCREEN.filter(x => CT.isMastered(prog, 'ALL', x.key)).length;
-        h += `<div class="card hero"><div class="small">LEVEL ${done + 1} OF ${CT.SCREEN.length}</div><div class="big-n" style="font-size:24px;margin:2px 0">${esc(s0.title)}</div><div class="how">${esc(s0.how)}</div>
-          <div class="small" style="margin-top:6px">Pass with ${st.accPct}% of taps correct over at least 10 prompts.</div>
-          ${countField}${qualField}
-          <button class="btn primary block" data-act="start-screen">Start ${st.promptCount} prompts</button></div>`;
-      } else h += `<div class="card hero"><b>All screen levels passed</b><div class="sub">Retake any level below, or try the Free tab.</div></div>`;
-    } else {
-      const f = CT.frontier(prog, st);
-      if (!micReady() && st.input === 'mic') h += `<div class="notice">${MIC_NOTE}</div>`;
-      if (f) {
-        const u = CT.unitById(f.unitId), s = CT.stepDef(f.stepKey), stt = CT.stepStatus(prog, f.unitId, f.stepKey, st);
-        h += `<div class="card hero"><div class="small">NEXT UP · ${esc(u.name.toUpperCase())} POSITION</div><div class="big-n" style="font-size:24px;margin:2px 0">${esc(s.title)}</div><div class="how">${esc(s.how)}</div>
-          <div class="row" style="margin-top:8px"><span class="small">Passing sessions needed</span><span class="pips">${pips(stt)}</span></div>
-          <div class="small" style="margin-top:6px">A session passes at ${st.accPct}% accuracy ${s.kind === 'land' ? 'with landings averaging within 170 ms of the beat' : 'with each note played within ' + ((st.speedMs + 500) / 1000).toFixed(1) + ' s'}.</div>
-          ${countField}
-          <div class="field"><label>How answers are checked</label>${seg('set', 'input', [['mic', 'Mic listens'], ['self', 'I mark them']], st.input)}</div>
-          <div class="sep"></div><button class="btn primary block" data-act="start-guitar">Start ${st.promptCount} prompts</button></div>`;
-        if (st.input === 'mic' && !st.calibrated) h += `<div class="small" style="margin:-2px 4px 10px">First time with the mic? Run Settings › Calibrate microphone so it can tell your guitar from room noise.</div>`;
-      } else h += `<div class="card hero"><b>Every guitar step is mastered</b><div class="sub">Retake any step below, or use the Free tab.</div></div>`;
+        h += `<div class="card hero"><div class="herotop">${K.ring(done / CT.SCREEN.length, 84, 7, 'var(--acc)', null, K.seqGlyph(s0.tasks, q, s0.tasks.length > 1 ? 26 : 48))}<div class="grow"><div class="caps small">Level ${done + 1} of ${CT.SCREEN.length}</div><div class="herot">${esc(s0.title)}</div><div class="pills">${K.pill('target', st.accPct + '%')}${K.pill('noclock', 'Untimed')}</div></div>${help(s0.key)}</div>
+          <div class="ctlrow">${K.stepper('count-step', st.promptCount, 'prompts')}${seg('set', 'quality', [['major', 'Maj'], ['minor', 'min'], ['mix', 'Mix']], st.quality)}</div>
+          <button class="btn primary block" data-act="start-screen">${I('play', 18)}Start</button></div>`;
+      } else h += `<div class="card hero"><div class="herotop"><span class="pico">${I('check', 30)}</span><div class="grow"><div class="herot">All levels passed</div><div class="small">Retake any level below.</div></div></div></div>`;
+      h += `<h2>Levels</h2><div class="lvgrid">`;
+      CT.SCREEN.forEach(s => {
+        const t = CT.stepStatus(prog, 'ALL', s.key, st), isF = fs && fs.stepKey === s.key;
+        const badge = t.mastered ? `<span class="lvb ok">${I('check', 14)}${t.best ? pct(t.best.acc) : ''}</span>` : isF ? '<span class="lvb now">Now</span>' : t.unlocked ? `<span class="lvb">${t.last ? pct(t.last.acc) : 'Open'}</span>` : `<span class="lvb">${I('lock', 14)}</span>`;
+        h += `<button class="lvtile${isF ? ' cur' : ''}${t.unlocked ? '' : ' lock'}${s.tasks.length > 2 ? ' wide' : ''}" data-act="open-step" data-u="ALL" data-k="${s.key}" aria-label="${esc(s.title)}">${K.seqGlyph(s.tasks, q, 24)}${badge}</button>`;
+      });
+      h += `</div>`;
+      return h;
     }
-    // path
-    const f = CT.frontier(prog, st), fs = CT.screenFrontier(prog);
-    h += `<h2>All ${path === 'screen' ? 'levels' : 'steps'}</h2>`;
+    // guitar
+    const f = CT.frontier(prog, st);
     const sel = A.unitSel || (f ? f.unitId : CT.UNITS[0].id);
-    if (path === 'guitar') h += `<div class="small" style="margin:-2px 2px 8px">Positions unlock in order. Tap one to see its steps.</div><div class="unitrow">${CT.UNITS.map((u, i) => {
-      const unl = CT.unitUnlocked(prog, i, st), up = CT.unitProgress(prog, u.id);
-      return `<button class="unit${u.id === sel ? ' on' : ''}${unl ? '' : ' lock'}" data-act="unit" data-u="${u.id}"><b>${u.name}</b><span>${up.coreDone}/${up.coreTotal}${up.advDone ? ' +' + up.advDone : ''}${unl ? '' : ' · locked'}</span><div class="meter"><i style="width:${Math.round(up.core * 100)}%"></i></div></button>`;
+    h += `<div class="postrack">${CT.UNITS.map((u, i) => {
+      const unl = CT.unitUnlocked(prog, i, st), up = CT.unitProgress(prog, u.id), nm = u.shapes.join('+');
+      return (i ? '<i class="pline"></i>' : '') + `<button class="pnode${u.id === sel ? ' on' : ''}${unl ? '' : ' lock'}" data-act="unit" data-u="${u.id}" aria-label="${esc(u.name)}">${K.ring(up.core, 44, 4, 'var(--acc)', null, `<span class="${nm.length > 1 ? 'two' : ''}">${nm}</span>`)}</button>`;
     }).join('')}</div>`;
-    h += `<div class="card" style="padding:4px 12px">`;
+    if (!micReady()) h += `<div class="notice">${I('micoff', 16)} ${MIC_NOTE}</div>`;
+    const heroStep = f && f.unitId === sel ? f.stepKey : (CT.PLAY.find(s => { const t = CT.stepStatus(prog, sel, s.key, st); return t.unlocked && !t.mastered; }) || {}).key;
+    if (heroStep) {
+      const s = CT.stepDef(heroStep), stt = CT.stepStatus(prog, sel, heroStep, st), face = K.stepFace(s, q), u = CT.unitById(sel);
+      const pipsH = Array.from({ length: stt.need }, (_, i) => `<i class="${i < stt.recentPass ? 'p' : ''}"></i>`).join('');
+      h += `<div class="card hero"><div class="herotop"><span class="heropic">${face.pic}</span><div class="grow"><div class="caps small">${esc(u.name)}</div><div class="herot">${esc(s.title)}</div><div class="pills">${K.pill('target', st.accPct + '%')}${s.kind === 'land' ? K.pill('metro', '170 ms') : K.pill('clock', ((st.speedMs + 500) / 1000).toFixed(1) + ' s')}<span class="bigpips" aria-label="Passing sessions">${pipsH}</span></div></div>${help(s.key)}</div>
+        <div class="ctlrow">${K.stepper('count-step', st.promptCount, s.kind === 'land' ? 'landings' : 'prompts')}</div>
+        <button class="btn primary block" data-act="start-step-now" data-u="${sel}" data-k="${s.key}">${I('play', 18)}Start</button></div>`;
+    } else h += `<div class="card hero"><div class="herotop"><span class="pico">${I('check', 30)}</span><div class="grow"><div class="herot">${CT.unitById(sel).name} mastered</div><div class="small">Retake any step below.</div></div></div></div>`;
+    if (micReady()) h += `<button class="micstrip" data-act="tab" data-v="settings"><i class="${st.calibrated ? 'ok' : 'warn'}"></i><span class="grow">${st.calibrated ? 'Mic calibrated' : 'Calibrate the mic in Settings'}</span>${I('mic', 18)}</button>`;
     let lastCat = '';
-    (path === 'guitar' ? CT.PLAY : CT.SCREEN).forEach(s => {
-      const pu = path === 'guitar' ? sel : 'ALL';
-      const cat = s.cat === 'Land' ? 'Land on the beat · ' + CT.RUNG_NAME[s.rung] : 'Find it on the guitar';
-      if (path === 'guitar' && cat !== lastCat) { h += `<div class="small" style="padding:10px 4px 2px;letter-spacing:.06em">${cat.toUpperCase()}</div>`; lastCat = cat; }
-      const t = CT.stepStatus(prog, pu, s.key, st), isF = f && f.unitId === pu && f.stepKey === s.key || (path === 'screen' && fs && fs.stepKey === s.key);
-      const dot = t.mastered ? '<div class="dot m">✓</div>' : (t.unlocked ? `<div class="dot o">${isF ? '▸' : ''}</div>` : '<div class="dot l">·</div>');
-      const last = t.last ? `Last: ${pct(t.last.acc)} · ${t.last.n} prompts` : esc(s.blurb);
-      h += `<button class="step" data-act="open-step" data-u="${pu}" data-k="${s.key}">${dot}<div class="grow"><div style="font-weight:600">${esc(s.title)}${t.unlocked && !t.mastered && s.track !== 'screen' ? `<span class="pips">${pips(t)}</span>` : ''}</div><div class="small">${last}</div></div><span class="small">›</span></button>`;
+    CT.PLAY.forEach(s => {
+      const cat = s.cat === 'Land' ? 'land' : 'find';
+      if (cat !== lastCat) { h += (lastCat ? '</div>' : '') + `<h2>${cat === 'land' ? I('band', 14) + ' Land on the beat' : I('guitar', 14) + ' Find it on the guitar'}</h2><div class="stgrid">`; lastCat = cat; }
+      const t = CT.stepStatus(prog, sel, s.key, st), face = K.stepFace(s, q), isCur = s.key === heroStep;
+      const pp = Array.from({ length: t.need }, (_, i) => `<i class="${t.mastered || i < t.recentPass ? 'p' : ''}"></i>`).join('');
+      h += `<button class="sttile${isCur ? ' cur' : ''}${t.unlocked ? '' : ' lock'}${t.mastered ? ' done' : ''}" data-act="open-step" data-u="${sel}" data-k="${s.key}" aria-label="${esc(s.title)}"><span class="stpic">${face.pic}</span><span class="stlab">${esc(face.label)}</span><span class="stpips">${t.unlocked ? pp : I('lock', 12)}</span></button>`;
     });
-    h += `</div>`;
+    h += '</div>';
     return h;
   }
   function pips(t) { let s = ''; for (let i = 0; i < t.need; i++) s += `<i class="${i < t.recentPass ? 'p' : ''}"></i>`; return s; }
@@ -2842,8 +3102,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     }
     h += `<h2>Session</h2><div class="field"><label>${f.drill === 'land' ? 'Landings' : 'Prompts'}</label>${seg('free-set', 'count', COUNTS.map(c => [c, String(c)]), f.count)}</div>`;
     if (!scr) {
-      h += `<div class="field"><label>How answers are checked</label>${seg('set', 'input', [['mic', 'Mic listens'], ['self', 'I mark them']], st.input)}</div>`;
-      if (!micReady() && st.input === 'mic') h += `<div class="notice">${MIC_NOTE}</div>`;
+      if (!micReady()) h += `<div class="notice">${MIC_NOTE}</div>`;
     }
     h += `<div class="sep"></div><button class="btn primary block" data-act="free-start">Start ${f.count} ${f.drill === 'land' ? 'landings' : 'prompts'}</button><div class="sep"></div>`;
     return h;
@@ -2862,14 +3121,14 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     if (drill === 'name' || drill === 'build') spec.degs = ['R', '3', '5'];
     const title = (drill === 'find' ? (CT.stepDef(f.task) || CT.stepDef('t3')).title : DRILLS.find(d => d[0] === drill)[1]) + (drill === 'land' ? ' · ' + CT.RUNG_NAME[f.rung] : '');
     const scr = screenDrill(drill), unitId = (!scr && f.unit === 'ALL') ? 'C' : f.unit;
-    return { kind: 'free', title, quality: f.quality, style: st.style, input: scr ? 'self' : st.input, gated: false, tempo: drill === 'land' ? freeBpm() : undefined, segments: [{ unitId, stepKey: null, spec, sec: 36000, count: f.count || 20, role: 'main', title }] };
+    return { kind: 'free', title, quality: f.quality, style: st.style, input: scr ? 'self' : 'mic', gated: false, tempo: drill === 'land' ? freeBpm() : undefined, segments: [{ unitId, stepKey: null, spec, sec: 36000, count: f.count || 20, role: 'main', title }] };
   }
   function packetCfg(plan) {
     const st = A.settings;
     const segs = plan.segs.map(s => {
       return { unitId: s.unitId, stepKey: s.stepKey, sec: s.sec, count: s.count, role: s.role, title: CT.stepDef(s.stepKey).title };
     });
-    return { kind: 'guided', title: (plan.screen ? 'Screen' : CT.unitById(plan.unitId).name) + ' · ' + CT.stepDef(plan.main).title, quality: st.quality, style: st.style, input: st.input, gated: true, segments: segs };
+    return { kind: 'guided', title: (plan.screen ? 'Screen' : CT.unitById(plan.unitId).name) + ' · ' + CT.stepDef(plan.main).title, quality: st.quality, style: st.style, input: plan.screen ? 'self' : 'mic', gated: true, segments: segs };
   }
 
   // ------------------------------------------------------------------ LOG
@@ -2924,7 +3183,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     const st = A.settings; let h = `<h1>Settings</h1><div class="sub">${CT.store.ok() ? 'Saved on this device' : 'Storage is blocked here. Export your data to keep it.'}</div>`;
     h += `<h2>Pathway</h2><div class="card"><div class="row"><div class="grow"><b>${PATHS[A.pathway || 'screen'].name}</b><div class="small">${PATHS[A.pathway || 'screen'].line}</div></div><button class="btn sm" data-act="change-path">Switch</button></div></div>`;
     h += `<h2>Instrument</h2><div class="card"><div class="field" style="margin-top:0"><label>Guitar</label>${seg('set', 'instrument', [['acoustic', 'Acoustic'], ['electric', 'Electric']], st.instrument)}</div><div class="small">Acoustic keeps every position at or below fret ${st.acousticLimit}. Electric goes up to fret ${st.electricLimit}. Positions that touch open strings are left out.</div>${range('electricLimit', 'Electric highest fret', 12, 22, 1)}</div>`;
-    h += `<h2>Listening</h2><div class="card"><div class="field" style="margin-top:0"><label>How guitar answers are checked</label>${seg('set', 'input', [['mic', 'Mic listens'], ['self', 'I mark them']], st.input)}</div>${micReady() ? '' : `<div class="notice">${MIC_NOTE}</div>`}
+    h += `<h2>Listening</h2><div class="card">${micReady() ? '' : `<div class="notice">${MIC_NOTE}</div>`}
       <button class="btn block" data-act="calibrate">Calibrate microphone</button><div class="small" style="margin-top:8px">${st.calibrated ? 'Calibrated. Use headphones for the backing track so the mic hears only your guitar.' : 'Run the calibration once, with the guitar plugged in or the phone near the guitar.'}</div>
       <div class="field"><label>Mic sensitivity</label>${seg('set', 'micSens', [['low', 'Low'], ['normal', 'Normal'], ['high', 'High'], ['max', 'Max']], st.micSens)}</div><div class="small">Raise it if soft notes are missed. Lower it if the mic picks up notes you did not play.</div>
       ${range('micOffsetMs', 'Timing offset', -150, 250, 5, RANGEFMT.micOffsetMs)}
@@ -2963,25 +3222,19 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     if (sh.type === 'style') return CT.styleUI.html(sh, styleAPI);
     const st = A.settings, prog = CT.progressStore.get();
     if (sh.type === 'step') {
-      const s = CT.stepDef(sh.k), u = { name: unitName(sh.u) }, t = CT.stepStatus(prog, sh.u, sh.k, st), e = (prog[sh.u] && prog[sh.u][sh.k]) || { sessions: [] };
-      const cnt = sh.count || st.promptCount;
-      let h = `<div class="sheet"><h3>${esc(s.title)}</h3><div class="sub">${esc(u.name)}</div><div class="how" style="margin-top:8px">${esc(s.how)}</div><div class="hr"></div>`;
-      if (s.track === 'screen') {
-        h += `<div class="small">To pass: get ${st.accPct}% of your taps right over at least 10 prompts. Passing unlocks the next level. Any level can be retaken.</div>`;
-        if (e.sessions.length) h += `<div style="margin-top:10px">${e.sessions.slice(-4).reverse().map(x => `<div class="row small" style="padding:3px 0"><span class="grow">${fmtDate(x.ts)}</span><span>${x.n} prompts</span><span style="min-width:48px;text-align:right">${pct(x.acc)}</span></div>`).join('')}</div>`;
-        h += `<div class="field"><label>Prompts</label>${seg('step-count', 'c', COUNTS.map(c => [c, String(c)]), cnt)}</div>`;
-        if (t.unlocked) h += `<button class="btn primary block" data-act="start-step" data-u="ALL" data-k="${sh.k}">${t.mastered ? 'Retake' : 'Start'}</button>`;
-        else h += `<div class="notice">Locked until the level before it is passed.</div><button class="btn block" data-act="open-in-free" data-u="ALL" data-k="${sh.k}">Try it in Free practice</button>`;
-        h += `<div class="sep"></div><button class="btn block ghost" data-act="close-sheet">Close</button></div>`; return h;
-      }
-      h += `<div class="small">To master: ${st.sessionsNeeded} session${st.sessionsNeeded > 1 ? 's' : ''} in a row at ${st.accPct}% or better, ${s.kind === 'land' ? 'landing within 170 ms of the beat on average' : 'playing each note within ' + ((st.speedMs + 500) / 1000).toFixed(1) + ' s'}, covering at least ${st.minKeys} keys.</div>`;
-      if (e.sessions.length) h += `<div style="margin-top:10px">${e.sessions.slice(-4).reverse().map(x => `<div class="row small" style="padding:3px 0"><span class="grow">${fmtDate(x.ts)}</span><span>${pct(x.acc)}</span><span style="min-width:56px;text-align:right">${x.speed == null ? '' : (s.kind === 'land' ? Math.round(x.speed) + ' ms' : fmtMs(x.speed))}</span><span class="pill ${x.pass ? 'ok' : ''}">${x.pass ? 'passed' : 'not yet'}</span></div>`).join('')}</div>`;
-      if (s.kind === 'land') { const tier = CT.tierOf(CT.progressStore.tiers(), sh.u, s.rung); h += `<div class="small" style="margin-top:8px">Tempo level ${tier + 1} of 5: ${CT.tempoFor(st.style, s.rung, tier, st.tempoAdj)} bpm in ${CT.STYLES[st.style].name}. It rises after each passing session.</div>`; }
-      h += `<div class="field"><label>${s.kind === 'land' ? 'Landings' : 'Prompts'}</label>${seg('step-count', 'c', COUNTS.map(c => [c, String(c)]), cnt)}</div>`;
-      if (t.unlocked) h += `<button class="btn primary block" data-act="start-step" data-u="${sh.u}" data-k="${sh.k}">${t.mastered ? 'Retake' : 'Practice'} this step</button>`;
-      else h += `<div class="notice">Locked until the step before it is mastered.</div><button class="btn block" data-act="open-in-free" data-u="${sh.u}" data-k="${sh.k}">Try it in Free practice</button>`;
-      h += `<div class="sep"></div><button class="btn block ghost" data-act="close-sheet">Close</button></div>`; return h;
+      const K = CT.kit, I = K.I;
+      const s = CT.stepDef(sh.k), t = CT.stepStatus(prog, sh.u, sh.k, st), e = (prog[sh.u] && prog[sh.u][sh.k]) || { sessions: [] };
+      const cnt = sh.count || st.promptCount, q = st.quality === 'minor' ? 'minor' : 'major', face = K.stepFace(s, q), scr = s.track === 'screen';
+      let h = `<div class="sheet"><div class="herotop"><span class="heropic">${face.pic}</span><div class="grow"><div class="caps small">${esc(scr ? 'Screen level' : unitName(sh.u))}</div><div class="herot">${esc(s.title)}</div><div class="pills">${K.pill('target', st.accPct + '%')}${scr ? K.pill('noclock', 'Untimed') : s.kind === 'land' ? K.pill('metro', '170 ms') : K.pill('clock', ((st.speedMs + 500) / 1000).toFixed(1) + ' s')}</div></div><button class="xbtn" data-act="coach" data-k="${sh.k}" aria-label="How it works">${I('help', 22)}</button></div>`;
+      if (!scr && t.unlocked) h += `<div class="rrow" style="margin-top:12px"><span class="grow small">Passes in a row</span><span class="bigpips">${Array.from({ length: t.need }, (_, i) => `<i class="${t.mastered || i < t.recentPass ? 'p' : ''}"></i>`).join('')}</span></div>`;
+      if (e.sessions.length) h += `<div class="hbars">${e.sessions.slice(-8).map(x => `<div class="hb"><div class="hbt"><i style="height:${Math.round(x.acc * 100)}%;background:${x.pass ? 'var(--acc)' : 'var(--R)'}"></i></div><span>${pct(x.acc)}</span></div>`).join('')}</div>`;
+      if (s.kind === 'land') { const tier = CT.tierOf(CT.progressStore.tiers(), sh.u, s.rung); h += `<div class="rrow" style="margin-top:10px">${I('metro', 18)}<span class="grow small">Tempo ${tier + 1} of 5</span><b>${CT.tempoFor(st.style, s.rung, tier, st.tempoAdj)} bpm</b></div>`; }
+      h += `<div class="ctlrow" style="margin-top:14px">${K.stepper('sheet-count', cnt, s.kind === 'land' ? 'landings' : 'prompts')}</div>`;
+      if (t.unlocked) h += `<button class="btn primary block" data-act="start-step" data-u="${sh.u}" data-k="${sh.k}">${I(t.mastered ? 'retry' : 'play', 18)}${t.mastered ? 'Retake' : 'Start'}</button>`;
+      else h += `<div class="notice">${I('lock', 16)} Locked</div><button class="btn block" data-act="open-in-free" data-u="${sh.u}" data-k="${sh.k}">Try it in Free practice</button>`;
+      h += `</div>`; return h;
     }
+    if (sh.type === 'coach') return CT.kit.coachHTML(sh, st);
     if (sh.type === 'cal') {
       const c = A.cal;
       return `<div class="sheet"><h3>Calibrate microphone</h3><div class="sub">Four quick checks. Use headphones if you want the backing track in your ears.</div><div class="hr"></div>
@@ -3020,29 +3273,18 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     A.session = s; A.lastSig = ''; A.landSig = ''; A.boardSig = '';
     wakeLock(true); render(); renderSession(s.view, s);
     if (resumeSaved) { s.emit(); return; }
-    s.start().then(() => { A.mic.onLevel(rms => { const el = $('#lvl'); if (el) el.style.width = CT.levelPct(rms) + '%'; }); s.emit(); });
+    s.start().then(() => { if (A.lvlOff) A.lvlOff(); A.lvlOff = A.mic.onLevel(rms => { const h = A.lvlHist = A.lvlHist || []; h.push(CT.levelPct(rms)); if (h.length > 40) h.shift(); }); s.emit(); });
     if (!A.raf) A.raf = requestAnimationFrame(frame);
   }
   function sessDone(results, s) { A.result = { results, session: s }; wakeLock(false); A.session = null; render(); window.scrollTo(0, 0); $('#view').scrollTop = 0; }
   function sessChange(v, s) {
     if (A.session !== s) return;
-    const sig = [v.status, v.segIdx, v.promptNo, v.phase, (v.found || []).length, (v.wrongCells || []).length, v.feedback && v.feedback.text, v.revealed, v.text, v.seqIdx, v.selfGrade, v.listening, v.notice, v.detected && v.detected.t, v.countdown, v.transition, v.ask, v.answered, v.intro].join('|');
+    const sig = [v.status, v.segIdx, v.promptNo, v.phase, (v.found || []).length, (v.wrongCells || []).length, v.feedback && v.feedback.text, v.revealed, v.text, v.seqIdx, v.selfGrade, v.listening, v.notice, v.micOff, v.detected && v.detected.t, v.detected && v.detected.ok, v.countdown, v.transition, v.ask, v.answered, v.intro].join('|');
     if (sig !== A.lastSig) { A.lastSig = sig; renderSession(v, s); }
-    else { const t = $('#timer'); if (t) t.textContent = timerText(v, s); const b = $('#budget'); if (b) b.style.width = budgetPct(v, s) + '%'; }
+    else { const t = $('#timer'); if (t) t.textContent = timerText(v, s); const b = $('#budget'); if (b) b.style.width = budgetPct(v, s) + '%'; const pr = $('#prog'); if (pr) { const ph = progHTML(v, s); if (pr.innerHTML !== ph) pr.innerHTML = ph; } }
   }
-  function timerText(v, s) { const seg = s.cfg.segments[s.segIdx]; if (!seg) return ''; if (seg.count) { const n = s.segState[s.segIdx].n; return Math.min(n + 1, seg.count) + ' / ' + seg.count; } return mmss(v.msLeft != null ? v.msLeft : seg.sec * 1000); }
+  function timerText(v, s) { const seg = s.cfg.segments[s.segIdx]; if (!seg) return ''; if (seg.count) { const n = s.segState[s.segIdx].n; return Math.min(n + 1, seg.count) + '/' + seg.count; } return mmss(v.msLeft != null ? v.msLeft : seg.sec * 1000); }
   function budgetPct(v, s) { const seg = s.cfg.segments[s.segIdx]; if (!seg) return 0; const ss = s.segState[s.segIdx]; if (seg.count) return Math.min(100, ss.n / seg.count * 100); const used = ss.usedMs; return Math.min(100, used / (seg.sec * 1000) * 100); }
-  function helpText(v, s, spec) {
-    const mic = s.inputMode === 'mic';
-    if (v.kind === 'land') return mic ? 'Play each target as it reaches the green line.' : 'Play each target as it reaches the green line, then tap Landed it or Missed.';
-    if (v.kind === 'task') return 'Tap each one on the diagram. Show me reveals them and counts as a miss.';
-    if (v.kind === 'name') return 'Which chord tone is the note marked ?';
-    if (v.kind === 'build') return 'Tap every root, 3rd and 5th in the shape.';
-    if (v.kind === 'sweep') return mic ? 'Play them one at a time. Each dot below fills in when the mic hears it.' : 'Play them one at a time, then mark how it went.';
-    if (v.kind === 'degree' && v.phase === 'tap') return spec.mode === 'both' ? 'Tap each one on the diagram. Then play one on the guitar.' : 'Tap each one on the diagram.';
-    if (v.kind === 'degree') return mic ? 'Play it on your guitar inside the shape, as quickly as you can. The note name shows when the mic hears it.' : 'Play it inside the shape, then mark it honestly.';
-    return '';
-  }
   function degBtn(d, q) { return `<button class="btn a-${d}" data-act="answer" data-v="${d}">${CT.degLabel(d, q)}</button>`; }
   function boardHTML(v, s) {
     const st = A.settings, pl = v.pl; if (!pl) return '';
@@ -3116,11 +3358,11 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     const beat = snap.beat == null ? -1 : Math.floor(snap.beat);
     let beats = ''; for (let i = 0; i < 4; i++) beats += `<i class="${i === beat ? 'on' : ''}${i === 0 ? ' one' : ''}"></i>`;
     const nt = snap.nextTarget; let tgt = '';
-    if (snap.jam) tgt = `<div class="target"><div class="big">Jam</div><div class="small">Free play. Nothing is scored.</div></div>`;
-    else if (snap.countIn) tgt = `<div class="target"><div class="big">Count-in</div><div class="small">${snap.tempo} bpm</div></div>`;
+    if (snap.jam) tgt = `<div class="target"><div class="big">Jam</div></div>`;
+    else if (snap.countIn) tgt = `<div class="target ltgt"><span class="ipill">${CT.kit.I('metro', 14)}${snap.tempo} bpm</span></div>`;
     else if (nt) {
       const q = nt.chord.third === 3 ? 'minor' : 'major';
-      tgt = nt.hidden ? `<div class="target"><div class="big" style="color:var(--dim)">Target coming…</div><div class="small">Called two beats before the chord</div></div>` : `<div class="target"><div class="big" style="color:${DEGCOL[nt.deg]}">${CT.degWord(nt.deg, q)} of ${esc(nt.chord.name)}</div><div class="small">${A.settings.timing === 'anticip' ? 'Land it on the "and" of 4' : A.settings.timing === 'either' ? 'On beat 1, or the "and" of 4' : 'Land it on beat 1'}</div></div>`;
+      tgt = nt.hidden ? `<div class="target ltgt"><span class="gl gl-q" style="--s:52px">?</span><span class="lchord">${esc(nt.chord.name)}</span></div>` : `<div class="target ltgt">${CT.kit.glyph(nt.deg, q, 52)}<span class="lchord">${esc(nt.chord.name)}</span><span class="ipill">${CT.kit.I('metro', 14)}${A.settings.timing === 'anticip' ? '&amp; of 4' : A.settings.timing === 'either' ? '1 or &amp;4' : 'Beat 1'}</span></div>`;
     }
     const v = s.view; const fb = v.feedback && performance.now() - v.feedback.t < 2200 ? `<div class="fb ${v.feedback.ok ? 'ok' : 'bad'}">${v.feedback.ok ? '✓' : '✗'} ${esc(v.feedback.text)}</div>` : '<div class="fb"></div>';
     let ask = '';
@@ -3131,32 +3373,70 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   }
   function renderSession(v, s) {
     const root = $('#sessroot'); if (!A.session) { root.innerHTML = ''; return; }
+    const K = CT.kit, I = K.I;
     const seg = s.cfg.segments[Math.max(0, s.segIdx)] || s.cfg.segments[0]; const spec = s.specOf(seg), land = v.kind === 'land' || v.kind === 'jam';
     const q = v.pl ? v.pl.q : 'major';
     const wide = window.innerWidth > window.innerHeight && window.innerHeight <= 520;
+    const fbTxt = v.feedback ? `<div class="fb ${v.feedback.ok ? 'ok' : 'bad'}">${esc(v.feedback.text)}</div>` : '<div class="fb"></div>';
+    const showBtn = v.resolved ? '' : `<button class="btn sm ghost" data-act="reveal">${I('eye', 18)}Show</button>`;
+    const playing = (spec.kind === 'degree' && (spec.mode === 'play' || v.phase === 'play')) || spec.kind === 'sweep';
     let ctl = '';
-    if (spec.kind === 'name') ctl = `<div class="fb ${v.feedback ? (v.feedback.ok ? 'ok' : 'bad') : ''}">${v.feedback ? esc(v.feedback.text) : ''}</div><div class="ansrow">${['R', '3', '5'].map(d => degBtn(d, q)).join('')}</div>`;
-    else if (spec.kind === 'sweep') {
-      ctl = `<div class="seq">${(v.seq || []).map((n, i) => `<span class="${i < (v.seqIdx || 0) ? 'd' : ''}">${i < (v.seqIdx || 0) ? n : '·'}</span>`).join('')}</div>`;
-      ctl += v.selfGrade ? `<div class="ansrow"><button class="btn" style="color:var(--good)" data-act="got">Got it</button><button class="btn" style="color:var(--bad)" data-act="miss">Missed</button></div>` : micRow(v) + showMe(v);
-    } else if (land) ctl = '<div id="landpanel"></div>';
-    else if (v.phase === 'play' || (spec.mode === 'play')) {
-      ctl = `<div class="fb ${v.feedback ? (v.feedback.ok ? 'ok' : 'bad') : ''}">${v.feedback ? esc(v.feedback.text) : ''}</div>` + (v.selfGrade ? `<div class="ansrow"><button class="btn" style="color:var(--good)" data-act="got">Got it</button><button class="btn" style="color:var(--bad)" data-act="miss">Missed</button></div>` : v.phase === 'tap' ? `<div class="row" style="justify-content:center"><button class="btn sm ghost" data-act="reveal">Show me</button></div>` : micRow(v) + showMe(v));
-    } else ctl = `<div class="fb ${v.feedback ? (v.feedback.ok ? 'ok' : 'bad') : ''}">${v.feedback ? esc(v.feedback.text) : ''}</div><div class="row" style="justify-content:center"><button class="btn sm ghost" data-act="reveal">Show me</button></div>`;
-    const role = v.role === 'review' ? '<span class="pill warn">review</span> ' : v.role === 'jam' ? '<span class="pill">jam</span> ' : '';
+    if (spec.kind === 'name') ctl = `${fbTxt}<div class="ansrow">${['R', '3', '5'].map(d => `<button class="btn gbtn${v.answered === d ? ' picked' : ''}" data-act="answer" data-v="${d}" aria-label="${CT.degWord(d, q)}">${K.glyph(d, q, 40)}</button>`).join('')}</div>`;
+    else if (land) ctl = '<div id="landpanel"></div>';
+    else if (playing) {
+      if (spec.kind === 'sweep') ctl = `<div class="seq">${(v.seq || []).map((n, i) => `<span class="${i < (v.seqIdx || 0) ? 'd' : ''}">${i < (v.seqIdx || 0) ? n : '·'}</span>`).join('')}</div>`;
+      ctl += (spec.kind === 'sweep' ? '' : fbTxt) + micRow(v, s, showBtn);
+    } else ctl = `${fbTxt}<div class="row" style="justify-content:center;gap:10px">${showBtn}</div>`;
+    // what to find: degree glyphs in place of sentences
+    let goal = '';
+    if (v.task && v.task.order) {
+      const d0 = v.task.order[v.task.idx], need = (v.targets || []).filter(t => t.deg === d0), got = need.filter(t => (v.found || []).indexOf(t.s + ':' + t.f) >= 0).length;
+      goal = `<div class="goal">${K.seqGlyph(v.task.order, q, v.task.order.length > 2 ? 44 : 52, v.task.idx)}</div><div class="found">${need.map((t, i) => `<i class="${i < got ? 'p gl-' + d0 : ''}"></i>`).join('')}</div>`;
+    } else if (spec.kind === 'build') goal = `<div class="goal">${K.seqGlyph(['R', '3', '5'], q, 44)}</div>`;
+    else if (spec.kind === 'name') goal = `<div class="goal"><span class="gl gl-q" style="--s:56px">?</span></div>`;
+    else if (land) goal = '';
+    else if (v.deg) {
+      const g = K.glyph(v.deg, q, playing ? 76 : 56);
+      goal = playing && spec.kind === 'degree' ? `<div class="goal">${K.ring(1, 124, 8, DEGCOL[v.deg], null, g, 'tring')}</div>` : `<div class="goal">${g}</div>`;
+    }
+    const chordChips = v.pl ? `<div class="cchips"><span class="cchip"><b>${esc(CT.pcName(v.pl.key, q).replace('b', '♭').replace('#', '♯'))}</b>${q === 'minor' ? 'minor' : 'major'}</span><span class="cchip"><b>${esc(v.pl.shapeLabel.replace(/ shapes?$/, ''))}</b>shape</span></div>` : '';
     let ov = '';
-    if (v.status === 'paused') ov = `<div class="ov"><div class="big-n">Paused</div>${v.notice ? `<div class="notice">${esc(v.notice)}</div>` : ''}<button class="btn primary" data-act="s-resume">Resume</button><button class="btn" data-act="s-finish">Finish now and score it</button><button class="btn" data-act="s-save">Save partial and leave</button><button class="btn bad ghost" data-act="s-discard">Discard session</button></div>`;
-    else if (v.countdown) ov = `<div class="ov"><div class="num">${v.countdown}</div><div class="sub">Ready</div></div>`;
-    else if (v.transition) ov = `<div class="ov"><div class="sub">Next</div><div class="big-n" style="font-size:26px">${esc(v.transition)}</div></div>`;
-    root.innerHTML = `<div class="sess"><div class="shead"><button class="iconbtn" data-act="s-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button><div class="st">${role}${esc(seg.title || spec.title || '')}</div>${land ? `<button class="iconbtn gearbtn" data-act="style-opts" aria-label="Band options">${CT.styleUI.IC.gear}</button>` : ''}<div id="timer">${timerText(v, s)}</div></div><div class="budget"><i id="budget" style="width:${budgetPct(v, s)}%"></i></div>
-      <div class="lcol"><div class="prompt">${v.notice && v.status !== 'paused' ? `<div class="notice">${esc(v.notice)}</div>` : ''}<div class="sub">${esc(v.sub || (v.pl ? v.pl.label + ' · ' + v.pl.shapeLabel : ''))}</div><div class="big">${esc(v.text || (land ? (v.kind === 'jam' ? 'Jam' : 'Land on the beat') : ''))}</div>${v.status !== 'paused' && !v.countdown ? `<div class="help">${esc(helpText(v, s, spec))}</div>` : ''}${v.task && v.task.order.length > 1 ? `<div class="phases">${v.task.labels.map((l, i) => `<span class="ph${i < v.task.idx ? ' d' : i === v.task.idx ? ' on' : ''}">${i < v.task.idx ? '✓ ' : ''}${l}</span>`).join('')}</div>` : ''}</div>${land && !wide ? '' : `<div class="ctl-slot">${ctl}</div>`}</div>
+    if (v.status === 'paused') ov = `<div class="ov"><span class="pico">${I('pause', 30)}</span>${v.notice ? `<div class="notice">${esc(v.notice)}</div>` : ''}<button class="btn primary" data-act="s-resume">${I('play', 18)}Resume</button><div class="ovgrid"><button class="btn" data-act="s-finish">${I('check', 20)}<span>Score it</span></button><button class="btn" data-act="s-save">${I('home', 20)}<span>Save, leave</span></button><button class="btn bad" data-act="s-discard">${I('x', 20)}<span>Discard</span></button></div></div>`;
+    else if (v.countdown) ov = `<div class="ov"><div class="num">${v.countdown}</div></div>`;
+    else if (v.transition) ov = `<div class="ov"><div class="big-n" style="font-size:26px">${esc(v.transition)}</div></div>`;
+    const stepKey = seg.stepKey || (spec.key && CT.stepDef(spec.key) ? spec.key : null);
+    const toast = v.notice && v.status !== 'paused' ? `<div class="toast">${I(v.micOff ? 'micoff' : 'help', 18)}<span>${esc(v.notice)}</span></div>` : '';
+    root.innerHTML = `<div class="sess"><div class="shead"><button class="iconbtn" data-act="s-pause" aria-label="Pause">${I('pause', 18)}</button><div class="prog" id="prog">${progHTML(v, s)}</div><div id="timer">${timerText(v, s)}</div>${land ? `<button class="iconbtn gearbtn" data-act="style-opts" aria-label="Band options">${CT.styleUI.IC.gear}</button>` : ''}${stepKey ? `<button class="iconbtn" data-act="s-help" data-k="${stepKey}" aria-label="How it works">${I('help', 18)}</button>` : ''}</div>${toast}
+      <div class="lcol"><div class="prompt">${land ? '' : chordChips}${goal}${v.phase === 'play' && spec.mode === 'both' ? `<div class="small">Now play one</div>` : ''}</div>${land && !wide ? '' : `<div class="ctl-slot">${ctl}</div>`}</div>
       <div class="rcol"><div class="boardwrap" id="boardbox">${boardHTML(v, s)}</div>${land && !wide ? `<div class="controls">${ctl}</div>` : ''}</div>${ov}</div>`;
     if (land) { A.landSig = ''; A.staffSig = ''; updateLand(); }
+    paintLevels();
   }
-  function showMe(v) { return v.resolved ? '' : `<div class="row" style="justify-content:center;margin-top:6px"><button class="btn sm ghost" data-act="reveal">Show me</button></div>`; }
-  function micRow(v) {
-    const d = v.detected; const age = d ? performance.now() - d.t : 9e9;
-    return `<div class="det"><span>${A.session && A.session.inputMode === 'mic' ? 'Listening' : ''}</span><b>${d && age < 1800 ? CT.noteName(d.midi) : '·'}</b><span>${d && age < 1800 ? (d.cents > 0 ? '+' : '') + d.cents + '¢' : ''}</span><div class="lvl"><i id="lvl"></i></div></div>`;
+  function progHTML(v, s) {
+    const seg = s.cfg.segments[s.segIdx]; if (!seg || !seg.count) return `<div class="budget"><i id="budget" style="width:${budgetPct(v, s)}%"></i></div>`;
+    const n = s.segState[s.segIdx].n;
+    if (seg.count > 30) return `<div class="budget"><i id="budget" style="width:${budgetPct(v, s)}%"></i></div>`;
+    let h = ''; for (let i = 0; i < seg.count; i++) h += `<i class="${i < n ? 'd' : i === n ? 'c' : ''}"></i>`;
+    return `<div class="ticks">${h}</div>`;
+  }
+  function micRow(v, s, showBtn) {
+    const I = CT.kit.I, d = v.detected, age = d ? performance.now() - d.t : 9e9, off = s.inputMode !== 'mic';
+    const note = d && age < 1800 && !off ? `<b class="heard${d.ok === false ? ' bad' : d.ok ? ' ok' : ''}">${CT.noteName(d.midi)}</b>` : '<b class="heard"></b>';
+    let bars = ''; for (let i = 0; i < 18; i++) bars += '<i></i>';
+    return `<div class="microw${off ? ' off' : ''}"><span class="micic">${I(off ? 'micoff' : 'mic', 22)}</span><div class="lvbars" id="lvbars">${bars}</div>${note}${showBtn}</div>`;
+  }
+  function paintLevels() {
+    const el = $('#lvbars'); if (!el) return;
+    const h = A.lvlHist || [], kids = el.children, n = kids.length;
+    for (let i = 0; i < n; i++) { const v = h[h.length - n + i] || 0; kids[i].style.height = Math.max(3, Math.round(v * 0.3)) + 'px'; kids[i].className = v > 40 ? 'hi' : ''; }
+  }
+  function paintTimer() {
+    const s = A.session, el = $('#tring'); if (!s || !el || !s.prompt) return;
+    const p = s.prompt, lim = A.settings.speedMs + 500, C = +el.dataset.c;
+    if (p.resolved || p.tPlay == null) return;
+    const used = performance.now() - p.tPlay, frac = Math.max(0, 1 - used / lim);
+    el.style.strokeDashoffset = (C * (1 - frac)).toFixed(1);
+    if (frac === 0) el.style.stroke = 'var(--bad)';
   }
   function updateLand() {
     const s = A.session; if (!s || !s.land) return;
@@ -3171,30 +3451,45 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     if (A.session) {
       if (A.session.land && A.session.status === 'running') updateLand();
       else if (A.session.view && A.session.view.wrongCells && A.session.view.wrongCells.length) { const bb = $('#boardbox'); if (bb && A.session.view.kind !== 'land') bb.innerHTML = boardHTML(A.session.view, A.session); }
+      paintLevels(); paintTimer();
       A.raf = requestAnimationFrame(frame);
     }
   }
 
   // ------------------------------------------------------------------ RESULT
   function resultHTML() {
-    const R = A.result, st = A.settings, s = R.session;
-    let h = `<h1>Session done</h1><div class="sub">${esc(s.cfg.title || '')}</div><div class="sep"></div>`;
-    R.results.forEach(r => {
-      if (r.jam) { h += `<div class="card"><b>${esc(r.title)}</b><div class="small">${Math.round(r.sec / 60 * 10) / 10} min of free play logged.</div></div>`; return; }
-      const ev = r.ev;
-      const chipc = !ev.valid ? '<span class="pill warn">too short to score</span>' : ev.pass ? '<span class="pill ok">passed</span>' : '<span class="pill">not yet</span>';
-      let line = '';
-      if (ev.valid) {
-        line = `<div class="grid4" style="margin-top:8px"><div class="stat"><div class="l">${r.spec.kind === 'land' ? 'On target' : 'Accuracy'}</div><div class="big-n">${pct(ev.acc)}</div></div><div class="stat"><div class="l">${ev.speedKind === 'off' ? 'Timing' : 'Response'}</div><div class="big-n">${ev.speed == null ? '–' : ev.speedKind === 'off' ? Math.round(ev.speed) + ' ms' : fmtMs(ev.speed)}</div></div></div>`;
-        if (!ev.pass) line += `<div class="small" style="margin-top:8px">${ev.note === 'accuracy' ? 'Accuracy needs to reach ' + st.accPct + '%.' : ev.note === 'speed' ? 'Aim for under ' + ((st.speedMs + 500) / 1000).toFixed(1) + ' s per note.' : ev.note === 'timing' ? 'Landings need to sit within 170 ms of the beat.' : ev.note === 'keys' ? 'Cover at least ' + st.minKeys + ' keys in one session (this one covered ' + ev.keys + ').' : ''}</div>`;
-      } else line = `<div class="small" style="margin-top:6px">${ev.n} answered. A session needs at least ${r.spec.kind === 'land' ? 6 : r.spec.kind === 'task' ? 10 : 8} to be scored.</div>`;
-      if (r.mastered) line += `<div class="notice" style="margin-top:8px;background:#0f3b30;color:var(--acc)">Step mastered</div>`;
-      else if (r.recentPass != null && ev.valid) line += `<div class="small" style="margin-top:8px">${r.spec.kind === 'task' ? 'Pass the set to unlock the next level.' : 'Passing sessions in a row: ' + r.recentPass + ' of ' + (r.need || st.sessionsNeeded)}</div>`;
-      if (r.tierUp != null) line += `<div class="small" style="margin-top:4px;color:var(--acc)">Tempo level up: next time at ${CT.tempoFor(st.style, r.spec.rung || CT.stepDef(r.stepKey).rung, r.tierUp, st.tempoAdj)} bpm.</div>`;
-      h += `<div class="card"><div class="row"><div class="grow"><b>${esc(r.title)}</b><div class="small">${unitName(r.unitId)}${r.role === 'review' ? ' · review' : ''}</div></div>${chipc}</div>${line}</div>`;
-    });
-    h += `<button class="btn primary block" data-act="res-done">Done</button><div class="sep"></div><div class="row"><button class="btn grow" data-act="res-redo">Redo same setup</button><button class="btn grow" data-act="res-replay">Same prompts</button></div>`;
-    if (s.cfg.kind === 'guided' && (s.cfg.segments[0].unitId === 'ALL' ? CT.screenFrontier(CT.progressStore.get()) : CT.frontier(CT.progressStore.get(), st))) h += `<div class="sep"></div><button class="btn block" data-act="res-next">Next session</button>`;
+    const K = CT.kit, I = K.I;
+    const R = A.result, st = A.settings, s = R.session, prog = CT.progressStore.get();
+    const main = R.results.find(r => !r.jam) || R.results[0];
+    const S = CT.summarize({ log: CT.log.all(), sessions: CT.sessionsStore.all(), days: 7 });
+    const guitar = main && main.spec && main.spec.kind !== 'task' && !(s.cfg.segments[0].spec && s.cfg.segments[0].spec.mode === 'screen');
+    let h = `<div class="rhead">${K.pill(guitar ? 'guitar' : 'phone', esc(s.cfg.title || ''))}<button class="xbtn" data-act="res-done" aria-label="Close">${I('x', 22)}</button></div>`;
+    if (!main || main.jam) { h += `<div class="card"><b>Jam</b></div>`; }
+    else {
+      const ev = main.ev, land = main.spec.kind === 'land';
+      const col = main.unscored || !ev.valid ? 'var(--dim2)' : ev.pass ? 'var(--acc)' : 'var(--R)';
+      const status = main.unscored ? `<span class="rstat">${I('micoff', 14)}NOT SCORED</span>` : !ev.valid ? `<span class="rstat">TOO SHORT</span>` : ev.pass ? `<span class="rstat ok">${I('check', 14)}PASSED</span>` : `<span class="rstat warn">NOT YET</span>`;
+      h += `<div class="rring">${K.ring(main.unscored ? 0 : ev.acc, 170, 14, col, st.accPct / 100, `<div class="rbig">${main.unscored ? '–' : pct(ev.acc)}</div>${status}`)}<div class="small rmark"><i></i>${st.accPct}% line</div></div>`;
+      if (main.unscored) h += `<div class="notice">${I('micoff', 16)} The mic wasn't working, so nothing was scored.</div>`;
+      const spd = ev.speed == null ? '–' : ev.speedKind === 'off' ? Math.round(ev.speed) + ' ms' : (ev.speed / 1000).toFixed(1) + 's';
+      h += `<div class="rstats"><div><span>${I('target', 18)}</span><b>${ev.n}</b><small>${land ? 'landings' : 'prompts'}</small></div><div><span>${I(land ? 'metro' : 'clock', 18)}</span><b>${spd}</b><small>${land ? 'off the beat' : 'per note'}</small></div><div><span class="fl">${I('flame', 18)}</span><b>${S.streak || 0}</b><small>day streak</small></div></div>`;
+      // per-shape accuracy
+      const atts = CT.log.all().filter(r => r.s === s.id), byU = {};
+      atts.forEach(r => { if (!r.u || r.u === 'ALL') return; const b = byU[r.u] = byU[r.u] || { ok: 0, n: 0 }; if (r.d === 'find') { b.ok += r.n; b.n += r.n + (r.e || 0); } else { b.ok += r.c ? 1 : 0; b.n += 1; } });
+      const us = CT.UNITS.filter(u => byU[u.id]);
+      if (us.length > 1) h += `<div class="card rbars"><div class="caps tiny vert">Shapes</div>${us.map(u => { const a = byU[u.id].ok / Math.max(1, byU[u.id].n); return `<div class="rb"><div class="rbt"><i style="height:${Math.round(a * 100)}%;background:${a >= st.accPct / 100 ? 'var(--acc)' : 'var(--R)'}"></i></div><span>${u.shapes.join('+')}</span></div>`; }).join('')}</div>`;
+      if (main.recentPass != null && ev.valid && main.spec.kind !== 'task' && !main.mastered) h += `<div class="card rrow"><span class="grow">Passes in a row</span><span class="bigpips">${Array.from({ length: main.need || st.sessionsNeeded }, (_, i) => `<i class="${i < main.recentPass ? 'p' : ''}"></i>`).join('')}</span></div>`;
+      if (main.mastered && s.cfg.gated) {
+        let nx = '';
+        if (main.spec.kind === 'task') { const fs = CT.screenFrontier(prog); if (fs) nx = K.seqGlyph(CT.stepDef(fs.stepKey).tasks, 'major', 26); }
+        h += `<div class="card unl">${I('unlock', 22)}<b class="grow">${main.spec.kind === 'task' ? 'Unlocked' : 'Mastered'}</b>${nx}</div>`;
+      }
+      if (main.tierUp != null) h += `<div class="card rrow">${I('metro', 18)}<span class="grow">Tempo up</span><b>${CT.tempoFor(st.style, main.spec.rung || CT.stepDef(main.stepKey).rung, main.tierUp, st.tempoAdj)} bpm</b></div>`;
+      if (ev.valid && !ev.pass && !main.unscored) { const why = ev.note === 'speed' ? K.pill('clock', 'Under ' + ((st.speedMs + 500) / 1000).toFixed(1) + ' s') : ev.note === 'timing' ? K.pill('metro', 'Within 170 ms') : ev.note === 'keys' ? K.pill('list', st.minKeys + '+ keys') : K.pill('target', st.accPct + '%'); h += `<div class="rneed"><span class="small">Next time</span>${why}</div>`; }
+    }
+    const hasNext = s.cfg.kind === 'guided' && (s.cfg.segments[0].unitId === 'ALL' ? CT.screenFrontier(prog) : CT.frontier(prog, st));
+    h += `<div class="rbtns">${hasNext ? `<button class="btn primary block" data-act="res-next">${I('play', 18)}${main && main.mastered ? 'Next level' : 'Go again'}</button>` : `<button class="btn primary block" data-act="res-done">${I('check', 18)}Done</button>`}
+      <div class="r3"><button class="btn" data-act="res-redo">${I('retry', 20)}<span>Redo</span></button><button class="btn" data-act="res-replay">${I('list', 20)}<span>Same prompts</span></button><button class="btn" data-act="res-done">${I('home', 20)}<span>Home</span></button></div></div>`;
     return h;
   }
 
@@ -3301,8 +3596,18 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     const cfg = JSON.parse(JSON.stringify(m.cfg)); delete cfg.id;
     cfg.segments.forEach(sg => { if (exact && sg.recorded && sg.recorded.length) sg.prompts = sg.recorded.slice(); else sg.prompts = undefined; delete sg.recorded; });
     if (exact) cfg.title = (cfg.title || '') + ' (replay)';
-    cfg.input = A.settings.input === 'self' ? 'self' : cfg.input;
+    if (cfg.input === 'self' && cfg.segments.some(sg => { const sp = sg.spec || CT.stepDef(sg.stepKey) || {}; return sp.mode !== 'screen' && sp.track !== 'screen'; })) cfg.input = 'mic';
     A.tab = cfg.kind === 'free' ? 'free' : 'practice'; startSession(cfg);
+  }
+  function coachSeen(k) { const m = Object.assign({}, A.settings.coachSeen || {}); m[k] = 1; setS('coachSeen', m); }
+  function withCoach(k, run) {
+    if (!k || (A.settings.coachSeen || {})[k]) return run();
+    showSheet({ type: 'coach', k, page: 0, then: 'start', run });
+  }
+  function startStep(u, k, n) {
+    if (u === 'ALL') return startScreen(n, k);
+    const s = CT.stepDef(k);
+    startSession({ kind: 'guided', title: CT.unitById(u).name + ' · ' + s.title, quality: A.settings.quality, style: A.settings.style, input: 'mic', gated: true, segments: [{ unitId: u, stepKey: k, sec: 36000, count: n, role: 'main', title: s.title }] });
   }
   function onClick(e) {
     const el = e.target.closest('[data-act]'); if (!el) {
@@ -3322,15 +3627,20 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       case 'close-sheet': closeSheet(); break;
       case 'style-opts': openStyleOpts(); break;
       case 'start-guitar': startGuitar(A.settings.promptCount); break;
-      case 'start-screen': startScreen(A.settings.promptCount); break;
+      case 'start-screen': { const fs = CT.screenFrontier(CT.progressStore.get()); withCoach(fs && fs.stepKey, () => startScreen(A.settings.promptCount)); break; }
       case 'step-count': A.sheet.count = +d.v; renderSheet(); break;
       case 'free-task': A.free.task = d.v; render(); break;
+      case 'count-step': { const i = COUNTS.indexOf(A.settings.promptCount), j = Math.max(0, Math.min(COUNTS.length - 1, (i < 0 ? 1 : i) + (+d.dir))); setS('promptCount', COUNTS[j]); render(); break; }
+      case 'sheet-count': { const i = COUNTS.indexOf(A.sheet.count || A.settings.promptCount), j = Math.max(0, Math.min(COUNTS.length - 1, (i < 0 ? 1 : i) + (+d.dir))); A.sheet.count = COUNTS[j]; renderSheet(); break; }
+      case 'coach': showSheet({ type: 'coach', k: d.k, page: 0 }); break;
+      case 'coach-page': A.sheet.page = +d.v; renderSheet(); break;
+      case 'coach-go': { const sh = A.sheet; A.sheet = null; renderSheet(); if (sh && sh.then === 'start') { coachSeen(sh.k); sh.run(); } else if (sh && sh.then === 'resume' && A.session) A.session.resume(); break; }
+      case 's-help': if (A.session) { A.session.pause(); showSheet({ type: 'coach', k: d.k, page: 0, then: 'resume' }); } break;
+      case 'start-step-now': { const u = d.u, k = d.k; withCoach(k, () => startStep(u, k, A.settings.promptCount)); break; }
       case 'start-step': {
         const n = A.sheet && A.sheet.count || A.settings.promptCount;
-        if (d.u === 'ALL') { A.sheet = null; renderSheet(); startScreen(n, d.k); break; }
-        const s = CT.stepDef(d.k); A.sheet = null; renderSheet();
-        const cfg = { kind: 'guided', title: CT.unitById(d.u).name + ' · ' + s.title, quality: A.settings.quality, style: A.settings.style, input: A.settings.input, gated: true, segments: [{ unitId: d.u, stepKey: d.k, sec: 36000, count: n, role: 'main', title: s.title }] };
-        startSession(cfg); break;
+        A.sheet = null; renderSheet(); const u = d.u, k = d.k;
+        withCoach(k, () => startStep(u, k, n)); break;
       }
       case 'open-in-free': { A.sheet = null; renderSheet(); const s = CT.stepDef(d.k); A.free.unit = d.u; A.free.drill = s.kind === 'task' ? 'find' : s.kind === 'land' ? 'land' : s.kind === 'degree' ? (s.mode === 'screen' ? 'find' : s.mode === 'play' ? 'call' : 'both') : s.kind === 'name' ? 'name' : s.kind === 'build' ? 'build' : 'sweep'; if (s.degs) A.free.degs = s.degs.slice(); if (s.kind === 'task') { A.free.task = s.key; } if (s.kind === 'land') { A.free.rung = s.rung; A.free.plan = s.plan; A.free.deg = s.deg || '3'; } A.tab = 'free'; render(); break; }
       case 'resume-active': { const sv = CT.activeStore.get(); if (sv) { if (!A.pathway) { const sp = sv.cfg.segments[0].spec || CT.stepDef(sv.cfg.segments[0].stepKey) || {}; A.pathway = sp.mode === 'screen' ? 'screen' : 'guitar'; } startSession(null, sv); } break; }
@@ -3350,9 +3660,9 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       case 'cal-bleed': calBleed(); break;
       case 'cal-timing': calTiming(); break;
       case 'demo-band': demoBand(); break;
-      case 'export-json': { const t = CT.exportAll(); if (!download('target-notes-export.json', t, 'application/json')) showSheet({ type: 'text', title: 'Export', sub: 'Copy this and keep it somewhere safe.', text: t, readonly: true, filename: 'target-notes-export.json' }); else showSheet({ type: 'text', title: 'Export', sub: 'Saved as a file. The text is here too, if you want to copy it.', text: t, readonly: true, filename: 'target-notes-export.json' }); break; }
-      case 'export-csv': { const t = CT.exportCSV(); showSheet({ type: 'text', title: 'CSV export', sub: 'One row per attempt.', text: t, readonly: true, filename: 'target-notes-log.csv' }); break; }
-      case 'import': showSheet({ type: 'text', title: 'Import', sub: 'Paste a Target Notes JSON export. It replaces what is here.', text: '', import: true }); break;
+      case 'export-json': { const t = CT.exportAll(); if (!download('targetnote-export.json', t, 'application/json')) showSheet({ type: 'text', title: 'Export', sub: 'Copy this and keep it somewhere safe.', text: t, readonly: true, filename: 'targetnote-export.json' }); else showSheet({ type: 'text', title: 'Export', sub: 'Saved as a file. The text is here too, if you want to copy it.', text: t, readonly: true, filename: 'targetnote-export.json' }); break; }
+      case 'export-csv': { const t = CT.exportCSV(); showSheet({ type: 'text', title: 'CSV export', sub: 'One row per attempt.', text: t, readonly: true, filename: 'targetnote-log.csv' }); break; }
+      case 'import': showSheet({ type: 'text', title: 'Import', sub: 'Paste a targetnote JSON export. It replaces what is here.', text: '', import: true }); break;
       case 'do-import': { try { CT.importAll($('#txt').value); A.settings = CT.settings(); A.sheet = null; renderSheet(); render(); } catch (err) { alert('Could not import: ' + err.message); } break; }
       case 'copy-txt': { const t = $('#txt'); t.select(); try { document.execCommand('copy'); } catch (er) { } if (navigator.clipboard) navigator.clipboard.writeText(t.value).catch(() => { }); break; }
       case 'save-txt': download(d.name, $('#txt').value); break;
@@ -3379,7 +3689,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   function startOpenMode() {
     const unit = A.free.unit; const u = CT.unitById(unit);
     if (u.shapes.length !== 1) { alert('Open-position practice uses single shapes. Pick C, A, G, E or D in Free practice first.'); return; }
-    const cfg = { kind: 'free', title: 'Open position · ' + u.name, quality: A.settings.quality === 'mix' ? 'major' : A.settings.quality, style: A.settings.style, input: A.settings.input, gated: false, open: true, segments: [{ unitId: unit, stepKey: null, spec: { kind: 'degree', mode: 'screen', degs: ['R', '3', '5'] }, sec: 36000, count: A.settings.promptCount, role: 'main', title: 'Open shape · ' + u.name }] };
+    const cfg = { kind: 'free', title: 'Open position · ' + u.name, quality: A.settings.quality === 'mix' ? 'major' : A.settings.quality, style: A.settings.style, input: 'self', gated: false, open: true, segments: [{ unitId: unit, stepKey: null, spec: { kind: 'degree', mode: 'screen', degs: ['R', '3', '5'] }, sec: 36000, count: A.settings.promptCount, role: 'main', title: 'Open shape · ' + u.name }] };
     startSession(cfg);
   }
   // ------------------------------------------------------------------ band options pop-up

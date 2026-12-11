@@ -1,6 +1,6 @@
 const { chromium } = require('/opt/node-tools/node_modules/playwright');
 (async () => {
-  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required','--no-sandbox'] });
+  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required','--no-sandbox','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream'] });
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await ctx.newPage(); const errs = [];
   page.on('pageerror', e => errs.push(e.message + '\n' + (e.stack||'').split('\n').slice(0,4).join('\n')));
@@ -10,7 +10,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
   for (let round = 0; round < 3; round++) {
     const r = await page.evaluate(async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms));
-      A.settings.input = 'self'; A.settings.promptCount = 20; CT.saveSettings && CT.saveSettings(A.settings);
+      A.settings.promptCount = 20; CT.saveSettings && CT.saveSettings(A.settings);
       A.result = null;
       document.querySelector('[data-act=start-guitar]') || A.render();
       const cfgPlan = CT.planGuitar(CT.progressStore.get(), A.settings, 20);
@@ -24,7 +24,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
           try {
             if (p.phase === 'tap') for (const t of p.targets) { s.tap(t.s, t.f); }
             else if (p.phase === 'answer') s.answer && s.answer(p.deg);
-            else if (p.phase === 'play' || p.phase === 'sweep') s.selfGrade(true);
+            else if (p.phase === 'play') s.finishPlay(true, 900); else if (p.phase === 'sweep' || p.kind === 'sweep') s.finishSweepDir(true);
           } catch (e) { return { err: String(e) }; }
         }
         await wait(120);
