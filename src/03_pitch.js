@@ -113,6 +113,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     async start() {
       if (this.running) return true;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Microphone is not available in this browser');
+      if (CT.audioSession) CT.audioSession('play-and-record');
       this.stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 }
       });
@@ -153,6 +154,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       try { this.src && this.src.disconnect(); } catch (e) { }
       if (this.stream) this.stream.getTracks().forEach(t => t.stop());
       this.stream = null; this.src = null; this.an = null; this.listeners = []; this.levelListeners = [];
+      if (CT.audioSession) CT.audioSession('playback');
     }
     // Measure noise floor for ~1.2 s; returns rms
     measureNoise(ms) {
