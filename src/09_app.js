@@ -40,7 +40,31 @@
   const fmtFor = k => RANGEFMT[k.split('.').pop()] || null;
 
   // ------------------------------------------------------------------ audio plumbing
+  // iOS treats Web Audio as "ambient" sound by default, which the silent switch mutes (headphones still play).
+  // Declaring media playback makes it follow the volume buttons like a music app. While the mic is on the
+  // session is play-and-record, which also ignores the switch. iOS 17+ has navigator.audioSession; older
+  // versions get the same effect from a silent looping <audio> element started inside a tap.
+  let silentEl = null;
+  function audioSession(type) {
+    try {
+      if (navigator.audioSession) { if (navigator.audioSession.type !== type) navigator.audioSession.type = type; return; }
+      if (!/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) || !('ontouchend' in document)) return;
+      if (!silentEl) {
+        // 0.5 s of 8 kHz silence as a WAV
+        const n = 4000, b = new ArrayBuffer(44 + n), v = new DataView(b), w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+        w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+        v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+        for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+        silentEl = document.createElement('audio'); silentEl.src = URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+        silentEl.loop = true; silentEl.setAttribute('playsinline', ''); silentEl.setAttribute('x-webkit-airplay', 'deny');
+      }
+      if (type === 'playback') { const p = silentEl.play(); if (p && p.catch) p.catch(() => { }); }
+    } catch (e) { }
+  }
+  function audioIdle() { if (silentEl) try { silentEl.pause(); } catch (e) { } }
+  CT.audioSession = audioSession;
   function ensureAudio() {
+    if (!(A.mic && A.mic.running)) audioSession('playback');
     if (!A.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       A.ctx = new AC({ latencyHint: 'interactive' });
@@ -356,7 +380,7 @@
     s.start().then(() => { if (A.lvlOff) A.lvlOff(); A.lvlOff = A.mic.onLevel(rms => { const h = A.lvlHist = A.lvlHist || []; h.push(CT.levelPct(rms)); if (h.length > 40) h.shift(); }); s.emit(); });
     if (!A.raf) A.raf = requestAnimationFrame(frame);
   }
-  function sessDone(results, s) { A.result = { results, session: s }; wakeLock(false); A.session = null; render(); window.scrollTo(0, 0); $('#view').scrollTop = 0; }
+  function sessDone(results, s) { A.result = { results, session: s }; wakeLock(false); audioIdle(); A.session = null; render(); window.scrollTo(0, 0); $('#view').scrollTop = 0; }
   function sessChange(v, s) {
     if (A.session !== s) return;
     const sig = [v.status, v.segIdx, v.promptNo, v.phase, (v.found || []).length, (v.wrongCells || []).length, v.feedback && v.feedback.text, v.revealed, v.text, v.seqIdx, v.selfGrade, v.listening, v.notice, v.micOff, v.detected && v.detected.t, v.detected && v.detected.ok, v.countdown, v.transition, v.ask, v.answered, v.intro].join('|');
@@ -768,7 +792,7 @@
       case 'res-next': { const sc = A.result.session.cfg.segments[0]; A.result = null; if (sc.unitId === 'ALL') startScreen(sc.count || A.settings.promptCount); else startGuitar(sc.count || A.settings.promptCount); break; }
     }
   }
-  function endSession() { A.session = null; wakeLock(false); A.tab = A.returnTab || 'practice'; render(); }
+  function endSession() { A.session = null; wakeLock(false); audioIdle(); A.tab = A.returnTab || 'practice'; render(); }
   function startOpenMode() {
     const unit = A.free.unit; const u = CT.unitById(unit);
     if (u.shapes.length !== 1) { alert('Open-position practice uses single shapes. Pick C, A, G, E or D in Open practice first.'); return; }
