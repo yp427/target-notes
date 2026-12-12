@@ -410,12 +410,12 @@ cx.setTransform(sc,0,0,sc,pad-vb[0]*sc,pad-vb[1]*sc);cx.fillStyle='#3ddbb0';cx.f
 var src=cx.getImageData(0,0,W,H).data,N=W*H,A0=new Uint8ClampedArray(N);for(var i=0;i<N;i++)A0[i]=src[i*4+3];
 var img=cx.createImageData(W,H),o=img.data;for(i=0;i<N;i++){o[i*4]=61;o[i*4+1]=219;o[i*4+2]=176;}
 var L=W+H,TX=new Float32Array(L),TY=new Float32Array(L),R2=Math.SQRT1_2,S=Math.max(W,H);
-var START=60,RUN=2950,LAM=0.1*S,WID=0.11*S,AMP=0.02*S,span=(W+H)*R2,from=-0.8*WID,to=span+0.8*WID;
+var START=300,RUN=1700,LAM=0.17*S,WID=0.11*S,AMP=0.02*S,span=(W+H)*R2,from=-1.4*WID,to=span+1.4*WID;
 box.replaceChild(cv,svg);
 function frame(){if(window.tnSplash.done)return;var t=(performance.now()-START)/RUN;
 if(t>=0&&t<=1){var c=from+(to-from)*t,any=false;
 for(var s=0;s<L;s++){var u=s*R2-c,g=Math.exp(-(u/WID)*(u/WID));if(g<0.004){TX[s]=TY[s]=0;continue;}any=true;
-var ph=6.2832*u/LAM,d=AMP*g*Math.cos(ph),q=AMP*0.45*g*Math.sin(ph);TX[s]=(d-q)*R2;TY[s]=(d+q)*R2;}
+var ph=6.2832*u/LAM,d=AMP*g*Math.cos(ph);TX[s]=TY[s]=d*R2;}
 for(var y=0;y<H;y++){var row=y*W;for(var x=0;x<W;x++){var k=row+x,dx=TX[x+y],dy=TY[x+y],a;
 if(dx===0&&dy===0)a=A0[k];else{var sx=x-dx,sy=y-dy,x0=sx|0,y0=sy|0;if(sx<0||sy<0||x0>=W-1||y0>=H-1)a=0;else{var fx=sx-x0,fy=sy-y0,j=y0*W+x0;
 a=(A0[j]*(1-fx)+A0[j+1]*fx)*(1-fy)+(A0[j+W]*(1-fx)+A0[j+W+1]*fx)*fy;}}o[k*4+3]=a;}}
