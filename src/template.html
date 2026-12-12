@@ -42,17 +42,25 @@ html.splash #splash{display:flex;position:fixed;inset:0;z-index:1000;background:
 .spl-in{display:flex;flex-direction:column;align-items:center;width:100%;padding:0 24px 6vh;box-sizing:border-box}
 .spl-mark{width:min(46vw,46vh,240px)}.spl-word{width:min(64vw,52vh,340px);margin-top:min(7vw,36px)}
 .spl-mark svg,.spl-word svg{display:block;width:100%;height:auto}.spl-mark svg{fill:#3ddbb0}
+.spl-tap{position:absolute;left:0;right:0;bottom:calc(9vh + env(safe-area-inset-bottom));text-align:center;color:rgba(255,255,255,.5);font:500 15px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,Segoe UI,Roboto,sans-serif;letter-spacing:.04em;opacity:0;transition:opacity .6s ease}.spl-tap.on{opacity:1}
 .spl-sub{margin-top:14px;color:rgba(255,255,255,.66);font:500 15px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,Segoe UI,Roboto,sans-serif;letter-spacing:.01em}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><div class="spl-in"><div class="spl-mark"><!--SPLASH-MARK--></div><div class="spl-word"><!--SPLASH-WORD--></div><div class="spl-sub">A practice tool for CAGED</div></div></div>
+<div id="splash" aria-hidden="true"><div class="spl-in"><div class="spl-mark"><!--SPLASH-MARK--></div><div class="spl-word"><!--SPLASH-WORD--></div><div class="spl-sub">A practice tool for CAGED</div></div><div class="spl-tap">Tap to start</div></div>
 <script>
-/* Splash timing: ends 3 s after the launch began (performance.now counts from navigation start), with a short fade. */
+/* Splash timing: the app plays a C major 7 arpeggio (src/09_app.js) and calls tnSplash.go() on the second note,
+   which starts the ripple; the splash fades as the ripple finishes. Phones only allow sound after a tap, so
+   the app may first ask for one (tnSplash.hint). If the app never calls go(), the splash ends on its own. */
 (function(){var h=document.documentElement,el=document.getElementById('splash');if(!h.classList.contains('splash'))return;
-var FADE=450,T=3000;window.tnSplash={shown:true,done:false};
-setTimeout(function(){el.classList.add('out');setTimeout(function(){h.classList.remove('splash');el.classList.remove('out');
-document.getElementById('themecolor').setAttribute('content',h.dataset.tc);document.getElementById('statusbar').setAttribute('content',h.dataset.sb);window.tnSplash.done=true;},FADE)},Math.max(0,T-FADE-performance.now()));
+var FADE=450,RUN0=3050,ended=false;var SP=window.tnSplash={shown:true,done:false,started:false,start:1e12};
+function end(){if(ended)return;ended=true;el.classList.add('out');setTimeout(function(){h.classList.remove('splash');el.classList.remove('out');
+document.getElementById('themecolor').setAttribute('content',h.dataset.tc);document.getElementById('statusbar').setAttribute('content',h.dataset.sb);SP.done=true;},FADE)}
+SP.go=function(){if(SP.started)return;SP.started=true;SP.start=performance.now();var t=el.querySelector('.spl-tap');if(t)t.classList.remove('on');setTimeout(end,RUN0-500);};
+SP.hint=function(){var t=el.querySelector('.spl-tap');if(t&&!SP.started)t.classList.add('on');};
+SP.end=end;
+/* safety net: no app script (or it failed) -> behave like the silent splash */
+setTimeout(function(){if(!SP.started&&!SP.waiting)SP.go();},1500);
 /* Ripple: a train of water waves runs through the pick from upper left to lower right and bends its outline
    (refraction-style displacement; colour stays white). The wordmark is a separate SVG and is left alone.
    The pick is drawn to a canvas from the same path; the SVG stays as the fallback. */
@@ -66,9 +74,9 @@ cx.setTransform(sc,0,0,sc,pad-vb[0]*sc,pad-vb[1]*sc);cx.fillStyle='#3ddbb0';cx.f
 var src=cx.getImageData(0,0,W,H).data,N=W*H,A0=new Uint8ClampedArray(N);for(var i=0;i<N;i++)A0[i]=src[i*4+3];
 var img=cx.createImageData(W,H),o=img.data;for(i=0;i<N;i++){o[i*4]=61;o[i*4+1]=219;o[i*4+2]=176;}
 var L=W+H,TX=new Float32Array(L),TY=new Float32Array(L),R2=Math.SQRT1_2,S=Math.max(W,H);
-var START=0,RUN=3050,LAM=0.17*S,WID=0.11*S,AMP=0.02*S,span=(W+H)*R2,from=-0.5*WID,to=span+0.5*WID;
+var RUN=3050,LAM=0.17*S,WID=0.11*S,AMP=0.02*S,span=(W+H)*R2,from=-0.5*WID,to=span+0.5*WID;
 box.replaceChild(cv,svg);
-function frame(){if(window.tnSplash.done)return;var t=(performance.now()-START)/RUN;
+function frame(){if(window.tnSplash.done)return;var t=(performance.now()-window.tnSplash.start)/RUN;
 if(t>=0&&t<=1){var c=from+(to-from)*t,any=false;
 for(var s=0;s<L;s++){var u=s*R2-c,g=Math.exp(-(u/WID)*(u/WID));if(g<0.004){TX[s]=TY[s]=0;continue;}any=true;
 var ph=6.2832*u/LAM,d=AMP*g*Math.cos(ph);TX[s]=TY[s]=d*R2;}

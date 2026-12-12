@@ -29,6 +29,19 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     ok(s.tc === '#000000', `${theme}: theme-color is black during splash`);
     const hit = await p.evaluate(() => { const r = document.querySelector('[data-act=pick-path]').getBoundingClientRect(); const el = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return el.closest('#splash') ? 'splash' : 'app'; });
     ok(hit === 'splash', `${theme}: splash covers the landing page`);
+    // phones block audio until a tap: the splash waits, pick still, with a Tap to start hint
+    await p.waitForTimeout(500);
+    const pre = await p.evaluate(() => ({ hint: document.querySelector('#splash .spl-tap').classList.contains('on'), started: tnSplash.started, frames: tnSplash.frames || 0 }));
+    ok(pre.hint && !pre.started && pre.frames === 0, `${theme}: waits for a tap, hint shown, pick still`);
+    await p.waitForTimeout(1500);
+    ok((await st(p)).on, `${theme}: still waiting at 2.3 s (no auto end while asking for a tap)`);
+    const tapAt = await p.evaluate(() => performance.now());
+    await p.touchscreen.tap(195, 420);
+    // C major 7 in open position, C G B E; ripple starts on the 2nd note
+    await p.waitForFunction(() => tnSplash.started, null, { timeout: 3000 });
+    const r1 = await p.evaluate(() => ({ start: tnSplash.start, notes: A.splashNotes, n: A.fret.count, hint: document.querySelector('#splash .spl-tap').classList.contains('on') }));
+    ok(r1.n === 2 && JSON.stringify(r1.notes) === '[48,55,59,64]', `${theme}: ripple starts on the 2nd note of C G B E (${r1.n} played)`);
+    ok(!r1.hint, `${theme}: hint hidden once started`);
     const rip = await p.evaluate(async () => {
       const cv = document.querySelector('#splash .spl-mark canvas'); if (!cv) return null;
       const snap = () => cv.toDataURL(); const a = snap(); await new Promise(r => setTimeout(r, 400));
@@ -36,11 +49,11 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     });
     ok(rip && rip.moved && rip.frames > 5, `${theme}: ripple animates the pick (${rip && rip.frames} frames)`);
     ok(rip && rip.word, `${theme}: wordmark stays a static SVG`);
-    await p.waitForTimeout(1400); s = await st(p);
-    ok(s.on, `${theme}: still showing at ${Math.round(s.t)} ms`);
+    await p.waitForTimeout(1000);
+    ok(await p.evaluate(() => A.fret.count === 4 && A.fret.last.midi === 64), `${theme}: all four notes played`);
     await p.waitForFunction(() => !document.documentElement.classList.contains('splash'), null, { timeout: 4000 });
     s = await st(p);
-    ok(!s.on && !s.vis && s.t <= 3400, `${theme}: splash gone at ${Math.round(s.t)} ms`);
+    ok(!s.on && !s.vis && s.t - r1.start <= 3200, `${theme}: splash gone ${Math.round(s.t - r1.start)} ms after the ripple began`);
     ok(s.tc === (theme === 'light' ? '#f5f1e8' : '#0a0c0f'), `${theme}: theme-color restored (${s.tc})`);
     await p.click('[data-act=pick-path][data-v=screen]', { timeout: 500 });
     ok(await p.$('#tabs:not([hidden])') !== null, `${theme}: first tap after splash reaches the app`);
@@ -51,8 +64,8 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   // 2. Resume and reload do not replay it
   {
     const ctx = await mk(), p = await ctx.newPage();
-    await p.goto(URL);
-    await p.waitForFunction(() => !document.documentElement.classList.contains('splash'), null, { timeout: 5000 });
+    await p.goto(URL); await p.waitForTimeout(300); await p.mouse.click(195, 420);
+    await p.waitForFunction(() => !document.documentElement.classList.contains('splash'), null, { timeout: 6000 });
     await p.evaluate(() => {
       Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange'));
       Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange'));
@@ -96,5 +109,15 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     await ctx.close();
   }
   await b.close();
+
+  // 4. Where the browser lets audio start by itself (desktop with autoplay allowed), no tap is needed
+  {
+    const b2 = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
+    const p = await (await b2.newContext()).newPage(); await p.goto(URL);
+    await p.waitForFunction(() => tnSplash.started, null, { timeout: 3000 }).catch(() => { });
+    const r = await p.evaluate(() => ({ started: tnSplash.started, hint: document.querySelector('#splash .spl-tap').classList.contains('on') }));
+    ok(r.started && !r.hint, 'autoplay allowed: arpeggio and ripple start without a tap');
+    await b2.close();
+  }
   console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);
 })();
