@@ -410,7 +410,7 @@ cx.setTransform(sc,0,0,sc,pad-vb[0]*sc,pad-vb[1]*sc);cx.fillStyle='#3ddbb0';cx.f
 var src=cx.getImageData(0,0,W,H).data,N=W*H,A0=new Uint8ClampedArray(N);for(var i=0;i<N;i++)A0[i]=src[i*4+3];
 var img=cx.createImageData(W,H),o=img.data;for(i=0;i<N;i++){o[i*4]=61;o[i*4+1]=219;o[i*4+2]=176;}
 var L=W+H,TX=new Float32Array(L),TY=new Float32Array(L),R2=Math.SQRT1_2,S=Math.max(W,H);
-var START=300,RUN=1700,LAM=0.17*S,WID=0.11*S,AMP=0.02*S,span=(W+H)*R2,from=-1.4*WID,to=span+1.4*WID;
+var START=0,RUN=3050,LAM=0.17*S,WID=0.11*S,AMP=0.02*S,span=(W+H)*R2,from=-0.5*WID,to=span+0.5*WID;
 box.replaceChild(cv,svg);
 function frame(){if(window.tnSplash.done)return;var t=(performance.now()-START)/RUN;
 if(t>=0&&t<=1){var c=from+(to-from)*t,any=false;
