@@ -39,6 +39,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     micOffsetMs: 0, gate: 0.006, calibrated: false, micSens: 'normal', playRms: 0,
     unlockAll: false, wakeLock: true, openMode: false, countIn: true,
     metronomeCall: false, fretSound: true,
+    screenTime: 1,           // seconds added to the note count for a full-credit screen prompt: -1..4 (never under 1 s)
     shapeDiagram: 'always',  // always | after | off: the CAGED shape diagram on prompts
     theme: 'dark'            // dark | light | auto (follows the system)
   };
@@ -48,6 +49,9 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     if (!s.v2) { delete s.packetMin; delete s.screenCount; s.promptCount = 20; s.metronomeCall = false; s.v2 = true; set('settings', s); }
     // v3: mic gate rework. Old gates (default 20, calibrated min 12) were too high for a phone mic; lower them and ask for a fresh calibration
     if (!s.v3) { if (typeof s.gate === 'number') s.gate = Math.min(s.gate, 0.006); if (s.calibrated) s.calibrated = false; s.v3 = true; set('settings', s); }
+    // v4: timed, note-weighted Screen scoring. Yash asked for a clean start: history, progress and any paused
+    // session go once; settings, calibration and band options stay.
+    if (!s.v4) { wipe(); s.v4 = true; set('settings', s); }
     const out = JSON.parse(JSON.stringify(DEFAULTS));
     for (const k in s) {
       if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k]) && out[k] && typeof out[k] === 'object') Object.assign(out[k], s[k]);
@@ -109,13 +113,13 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   function importAll(text) {
     const o = JSON.parse(text);
     if (!o || (o.app !== 'targetnote' && o.app !== 'target-notes' && o.app !== 'chord-tones')) throw new Error('Not a targetnote export');
-    set('settings', o.settings || {}); logReplace(o.log || []); set('sessions', o.sessions || []);
+    set('settings', Object.assign({}, o.settings || {}, { v4: true })); logReplace(o.log || []); set('sessions', o.sessions || []);
     set('progress', o.progress || {}); set('tiers', o.tiers || {});
     if (o.styleOpts && CT.setAllStyleOpts) CT.setAllStyleOpts(o.styleOpts);
   }
   function exportCSV() {
     const rows = logAll();
-    const cols = ['t', 's', 'd', 'u', 'k', 'q', 'g', 'c', 'ms', 'e', 'i', 'st', 'tp', 'off', 'an', 'rung', 'n', 'ins', 'step', 'p', 'qn', 'tk'];
+    const cols = ['t', 's', 'd', 'u', 'k', 'q', 'g', 'c', 'ms', 'e', 'i', 'st', 'tp', 'off', 'an', 'rung', 'n', 'ins', 'step', 'p', 'qn', 'tk', 'pts', 'al', 'tc', 'to'];
     const lines = [cols.join(',')];
     for (const r of rows) lines.push(cols.map(c => {
       let v = r[c]; if (v == null) return ''; if (Array.isArray(v)) v = v.join('|');

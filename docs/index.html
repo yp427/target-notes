@@ -382,6 +382,17 @@ h2.shead .revert{margin-left:auto;display:flex;align-items:center;justify-conten
 h2.shead .revert svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 h2.shead .revert:active{transform:scale(.92)}
 
+/* timed screen prompts: countdown bar and full / half / zero credit */
+.ptime{height:4px;border-radius:2px;background:var(--line);margin:8px auto 0;width:min(240px,70%);overflow:hidden}
+.ptime i{display:block;height:100%;width:100%;background:var(--acc);border-radius:2px}
+.ptime i.late{background:var(--R)}
+.ptime.done{opacity:.55}.ptime i.cr-full{background:var(--good)}.ptime i.cr-half{background:var(--R)}.ptime i.cr-zero{background:var(--bad)}
+.fb.cr{display:flex;align-items:center;justify-content:center;gap:6px}
+.cr-full{color:var(--good)}.cr-half{color:var(--R)}.cr-zero{color:var(--bad)}
+.rstats .rpts b small{font-size:13px;color:var(--dim)}
+.rcred{display:flex;justify-content:space-around;align-items:center;padding:10px}
+.rcred span{display:flex;align-items:center;gap:6px}.rcred b{font-size:18px}
+
 [hidden]{display:none!important}
 #sessroot{position:absolute;inset:0;z-index:5}
 /* Splash: fixed colours, independent of the theme */
@@ -672,6 +683,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     micOffsetMs: 0, gate: 0.006, calibrated: false, micSens: 'normal', playRms: 0,
     unlockAll: false, wakeLock: true, openMode: false, countIn: true,
     metronomeCall: false, fretSound: true,
+    screenTime: 1,           // seconds added to the note count for a full-credit screen prompt: -1..4 (never under 1 s)
     shapeDiagram: 'always',  // always | after | off: the CAGED shape diagram on prompts
     theme: 'dark'            // dark | light | auto (follows the system)
   };
@@ -681,6 +693,9 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     if (!s.v2) { delete s.packetMin; delete s.screenCount; s.promptCount = 20; s.metronomeCall = false; s.v2 = true; set('settings', s); }
     // v3: mic gate rework. Old gates (default 20, calibrated min 12) were too high for a phone mic; lower them and ask for a fresh calibration
     if (!s.v3) { if (typeof s.gate === 'number') s.gate = Math.min(s.gate, 0.006); if (s.calibrated) s.calibrated = false; s.v3 = true; set('settings', s); }
+    // v4: timed, note-weighted Screen scoring. Yash asked for a clean start: history, progress and any paused
+    // session go once; settings, calibration and band options stay.
+    if (!s.v4) { wipe(); s.v4 = true; set('settings', s); }
     const out = JSON.parse(JSON.stringify(DEFAULTS));
     for (const k in s) {
       if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k]) && out[k] && typeof out[k] === 'object') Object.assign(out[k], s[k]);
@@ -742,13 +757,13 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   function importAll(text) {
     const o = JSON.parse(text);
     if (!o || (o.app !== 'targetnote' && o.app !== 'target-notes' && o.app !== 'chord-tones')) throw new Error('Not a targetnote export');
-    set('settings', o.settings || {}); logReplace(o.log || []); set('sessions', o.sessions || []);
+    set('settings', Object.assign({}, o.settings || {}, { v4: true })); logReplace(o.log || []); set('sessions', o.sessions || []);
     set('progress', o.progress || {}); set('tiers', o.tiers || {});
     if (o.styleOpts && CT.setAllStyleOpts) CT.setAllStyleOpts(o.styleOpts);
   }
   function exportCSV() {
     const rows = logAll();
-    const cols = ['t', 's', 'd', 'u', 'k', 'q', 'g', 'c', 'ms', 'e', 'i', 'st', 'tp', 'off', 'an', 'rung', 'n', 'ins', 'step', 'p', 'qn', 'tk'];
+    const cols = ['t', 's', 'd', 'u', 'k', 'q', 'g', 'c', 'ms', 'e', 'i', 'st', 'tp', 'off', 'an', 'rung', 'n', 'ins', 'step', 'p', 'qn', 'tk', 'pts', 'al', 'tc', 'to'];
     const lines = [cols.join(',')];
     for (const r of rows) lines.push(cols.map(c => {
       let v = r[c]; if (v == null) return ''; if (Array.isArray(v)) v = v.join('|');
@@ -2081,6 +2096,18 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     return { unitId, segs: [{ unitId, stepKey: main.key, count, sec: 36000, role: 'main' }], count, main: main.key };
   }
 
+  // ---- screen timing ----
+  // Full credit within max(1, n + offset) seconds of the prompt appearing, half credit up to 1 s later, then none.
+  const SCREEN_GRACE_MS = 1000, SCREEN_TIME_OFFSETS = [-1, 0, 1, 2, 3, 4];
+  function screenAllowMs(n, off) { const o = SCREEN_TIME_OFFSETS.indexOf(+off) >= 0 ? +off : 1; return Math.max(1, n + o) * 1000; }
+  function timeCredit(ms, allowMs) { return ms <= allowMs ? 1 : ms <= allowMs + SCREEN_GRACE_MS ? 0.5 : 0; }
+  // Timed screen score: note points earned over notes asked for. Untimed records (older app versions) count n - e.
+  function screenScore(rs) {
+    let pts = 0, tot = 0;
+    rs.forEach(a => { tot += a.n || 1; pts += a.pts != null ? a.pts : Math.max(0, (a.n || 1) - (a.e || 0)); });
+    return { pts: Math.round(pts * 100) / 100, tot, acc: tot ? pts / tot : 0 };
+  }
+
   // ---- evaluation ----
   function median(a) { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y), m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
   function evalSegment(step, attempts, st) {
@@ -2104,10 +2131,21 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     if (step.kind === 'task') {
       const fr = attempts.filter(a => a.d === 'find'), qs = new Set(fr.map(a => a.qn));
       const taps = fr.reduce((x, a) => x + a.n, 0), errs = fr.reduce((x, a) => x + (a.e || 0), 0);
-      out.n = qs.size; out.acc = taps ? taps / (taps + errs) : 0; out.speed = median(fr.map(a => a.ms / Math.max(1, a.n))); out.speedKind = 'ms';
+      out.n = qs.size; out.acc = taps ? taps / (taps + errs) : 0; out.speed = median(fr.filter(a => !a.to).map(a => a.ms / Math.max(1, a.n))); out.speedKind = 'ms';
+      if (fr.some(a => a.pts != null)) { const sc = screenScore(fr); out.acc = sc.acc; out.pts = sc.pts; out.tot = sc.tot; out.timed = true; }
       out.keys = new Set(fr.map(a => a.k + a.q)).size;
       out.valid = qs.size >= 10; out.pass = out.valid && out.acc >= A;
       if (out.valid && !out.pass) out.note = 'accuracy';
+      return out;
+    }
+    if (step.mode === 'screen' && attempts.some(a => a.pts != null)) {
+      // timed tap drills: time is inside the score, so there is no separate speed bar
+      const rs = attempts.filter(a => a.d === 'find' || a.d === 'build' || a.d === 'name'), sc = screenScore(rs);
+      out.n = rs.length; out.acc = sc.acc; out.pts = sc.pts; out.tot = sc.tot; out.timed = true;
+      out.speed = median(rs.filter(a => !a.to).map(a => a.ms / Math.max(1, a.n || 1))); out.speedKind = 'ms';
+      out.valid = out.n >= 8 || (step.kind === 'build' && out.n >= 5);
+      out.pass = out.valid && out.acc >= A && out.keys >= st.minKeys;
+      if (out.valid && !out.pass) out.note = out.acc < A ? 'accuracy' : 'keys';
       return out;
     }
     const finds = attempts.filter(a => a.d === 'find' || a.d === 'build');
@@ -2142,7 +2180,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     prog[unitId] = prog[unitId] || {};
     const e = prog[unitId][step.key] = prog[unitId][step.key] || { sessions: [], mastered: false };
     if (ev.valid) {
-      e.sessions.push({ sid, ts: Date.now(), n: ev.n, acc: Math.round(ev.acc * 1000) / 1000, speed: ev.speed == null ? null : Math.round(ev.speed), pass: ev.pass, keys: ev.keys });
+      e.sessions.push({ sid, ts: Date.now(), n: ev.n, acc: Math.round(ev.acc * 1000) / 1000, speed: ev.speed == null ? null : Math.round(ev.speed), pass: ev.pass, keys: ev.keys, tm: ev.timed ? 1 : undefined });
       if (e.sessions.length > 30) e.sessions.shift();
       const need = needFor(step, st), last = e.sessions.slice(-need);
       if (!e.mastered && last.length >= need && last.every(x => x.pass)) { e.mastered = true; e.masteredAt = Date.now(); }
@@ -2161,7 +2199,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     return { core: done / CORE.length, adv: adv / ADV.length, coreDone: done, coreTotal: CORE.length, advDone: adv, advTotal: ADV.length };
   }
 
-  Object.assign(CT, { SCREEN, PLAY, SCR, screenFrontier, planScreen, needFor, STEPS, stepDef, CORE, ADV, isMastered, coreDone, unitUnlocked, stepUnlocked, frontier, planGuitar, evalSegment, recordResult, stepStatus, unitProgress, tierOf, tierKey, median });
+  Object.assign(CT, { SCREEN_GRACE_MS, SCREEN_TIME_OFFSETS, screenAllowMs, timeCredit, screenScore, SCREEN, PLAY, SCR, screenFrontier, planScreen, needFor, STEPS, stepDef, CORE, ADV, isMastered, coreDone, unitUnlocked, stepUnlocked, frontier, planGuitar, evalSegment, recordResult, stepStatus, unitProgress, tierOf, tierKey, median });
   if (typeof module !== 'undefined') module.exports = CT;
 })();
 
@@ -2178,6 +2216,9 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   const BLOCK = { degree: 1, name: 1, build: 1, sweep: 1, land: 2, task: 1 };
   const SWEEP_BANNER = { up: '↑  Low to high', down: '↓  High to low', mix: '↕  Mixed directions' };
   const KNOB = { tapFlash: 380, between: 520, playTimeout: 9000, sweepTimeout: 14000 };
+  // Screen (tap) prompts are timed: n notes get max(1, n + offset) seconds for full credit, up to 1 s more for half
+  const SCREEN_KINDS = { task: 1, build: 1, name: 1, degree: 1 };
+  const round2 = x => Math.round(x * 100) / 100;
 
   function degPC(root, deg, chordOrQ) {
     if (deg === 'R') return mod(root, 12);
@@ -2433,6 +2474,11 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         if (spec.mode === 'play') { p.phase = 'play'; this.startPlayPhase(); }
       }
       p.targetPCs = deg && deg !== 'M' && spec.kind !== 'task' ? [degPC(pl.key, p.deg, pl.q)] : [];
+      if (spec.mode === 'screen' && SCREEN_KINDS[spec.kind]) {
+        p.timed = true; p.nNotes = p.targets.length; p.pend = [];
+        p.allowMs = CT.screenAllowMs(p.nNotes, this.settings.screenTime);
+        p.tLimit = this.after(p.allowMs + CT.SCREEN_GRACE_MS + 20, () => this.screenTimeout());
+      }
       ss.used.push(p.desc);
       this.setView();
       this.afterPromptShown();
@@ -2458,7 +2504,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         v.text = 'Play the ' + wp + (p.dirs[p.dirIdx] === 'up' ? ', low to high' : ', high to low'); v.listening = this.inputMode === 'mic'; v.selfGrade = this.inputMode === 'self';
         v.seq = this.sweepSeq(p).map(m => CT.noteNameFlat(m)); v.seqIdx = p.seqIdx; v.dir = p.dirs[p.dirIdx];
       }
-      v.noteCount = p.targets.length;
+      v.noteCount = p.targets.length; v.allowMs = p.timed ? p.allowMs : null;
       this.emit();
     }
     afterPromptShown() { /* hook */ }
@@ -2503,23 +2549,32 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     completePhase(need) {
       const p = this.prompt, d0 = p.order[p.phaseIdx], ms = Math.round(nowMs() - p.phaseT);
       const tone = need[0];
-      this.rec({ d: 'find', g: d0, c: p.phaseWrong === 0 ? 1 : 0, ms, e: p.phaseWrong, n: need.length, qn: p.qn, tk: this.specOf(this.seg).key, u: p.pl.unit });
+      const r = { d: 'find', g: d0, c: p.phaseWrong === 0 ? 1 : 0, ms, e: p.phaseWrong, n: need.length, qn: p.qn, tk: this.specOf(this.seg).key, u: p.pl.unit };
+      if (p.timed) p.pend.push(r); else this.rec(r);
       p.phaseIdx++; p.phaseWrong = 0; p.phaseT = nowMs();
-      if (p.phaseIdx >= p.order.length) { this.resolve(p.wrong === 0, p.wrong === 0 ? 'Clean' : p.wrong + (p.wrong === 1 ? ' miss' : ' misses'), Math.round(nowMs() - p.t0)); return; }
+      if (p.phaseIdx >= p.order.length) {
+        const total = Math.round(nowMs() - p.t0);
+        if (p.timed) { const cr = this.screenCredit(total); this.resolve(p.wrong === 0, cr.text, total, cr); return; }
+        this.resolve(p.wrong === 0, p.wrong === 0 ? 'Clean' : p.wrong + (p.wrong === 1 ? ' miss' : ' misses'), total); return;
+      }
       p.deg = p.order[p.phaseIdx]; this.view.deg = p.deg; this.view.task.idx = p.phaseIdx;
       this.view.text = 'Now all the ' + CT.degWordPlural(p.deg, p.pl.q); this.view.feedback = null; this.emit();
     }
     completeFind() {
       const p = this.prompt, spec = this.specOf(this.seg), ms = Math.round(nowMs() - p.t0);
       const isBuild = spec.kind === 'build';
-      this.rec({ d: isBuild ? 'build' : 'find', g: p.deg, c: p.wrong === 0 ? 1 : 0, ms, e: p.wrong, n: p.targets.length });
+      const r = { d: isBuild ? 'build' : 'find', g: p.deg, c: p.wrong === 0 ? 1 : 0, ms, e: p.wrong, n: p.targets.length };
+      if (p.timed) { p.pend.push(r); const cr = this.screenCredit(ms); this.resolve(p.wrong === 0, cr.text, ms, cr); return; }
+      this.rec(r);
       this.resolve(p.wrong === 0, p.wrong === 0 ? 'Clean' : p.wrong + (p.wrong === 1 ? ' miss' : ' misses'), ms);
     }
     answer(deg) {
       const p = this.prompt; if (!p || p.resolved || p.kind !== 'name') return;
       const ms = Math.round(nowMs() - p.t0), ok = deg === p.tone.deg;
-      this.rec({ d: 'name', g: p.tone.deg, c: ok ? 1 : 0, ms, e: ok ? 0 : 1, n: 1, p: ok ? undefined : deg });
+      const r = { d: 'name', g: p.tone.deg, c: ok ? 1 : 0, ms, e: ok ? 0 : 1, n: 1, p: ok ? undefined : deg };
       this.view.answered = deg;
+      if (p.timed) { p.pend.push(r); const cr = this.screenCredit(ms); this.resolve(ok, cr.text, ms, cr); return; }
+      this.rec(r);
       this.resolve(ok, ok ? 'Right' : 'It was the ' + CT.degWord(p.tone.deg, p.pl.q), ms);
     }
     // ---- mic notes
@@ -2591,10 +2646,36 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       p.seqIdx = 0; p.sweepErr = 0; p.sweepT = nowMs(); p.noteMs = []; this.startSweepTimer();
       this.clockSync(); this.setView();
     }
-    resolve(ok, text, ms) {
+    // Timed screen prompt: points = (notes - wrong taps, never below 0) x time credit, per degree group.
+    // Logs the held records with pts so the session score is points over notes asked for.
+    screenCredit(ms) {
+      const p = this.prompt, f = CT.timeCredit(ms, p.allowMs);
+      let pts = 0;
+      p.pend.forEach(r => { r.pts = round2(Math.max(0, r.n - (r.e || 0)) * f); r.al = p.allowMs; r.tc = f; pts += r.pts; this.rec(r); });
+      p.pend = [];
+      pts = round2(pts);
+      return { f, pts, n: p.nNotes, tier: f === 1 ? 'full' : f > 0 ? 'half' : 'zero', text: (Math.round(pts * 10) / 10) + '/' + p.nNotes };
+    }
+    // Past the allowance plus the grace second the prompt is worth nothing: log every degree group with 0 and move on.
+    screenTimeout() {
+      const p = this.prompt; if (!p || p.resolved || !p.timed || this.status !== 'running') return;
+      const ms = Math.round(nowMs() - p.t0), base = { c: 0, ms, to: 1 };
+      if (p.kind === 'task') {
+        for (let i = p.phaseIdx; i < p.order.length; i++) {
+          const dg = p.order[i], need = p.targets.filter(t => t.deg === dg);
+          p.pend.push(Object.assign({ d: 'find', g: dg, e: i === p.phaseIdx ? p.phaseWrong : 0, n: need.length, qn: p.qn, tk: this.specOf(this.seg).key, u: p.pl.unit }, base));
+        }
+      } else if (p.kind === 'name') p.pend.push(Object.assign({ d: 'name', g: p.tone.deg, e: 1, n: 1 }, base));
+      else p.pend.push(Object.assign({ d: p.kind === 'build' ? 'build' : 'find', g: p.deg, e: p.wrong, n: p.targets.length }, base));
+      const cr = this.screenCredit(p.allowMs + CT.SCREEN_GRACE_MS + 1);
+      this.resolve(false, cr.text, ms, cr);
+    }
+    resolve(ok, text, ms, cr) {
       const p = this.prompt; p.resolved = true; p.phase = 'result';
       const ss = this.segState[this.segIdx]; ss.n++;
-      this.view.feedback = { ok, text, ms }; this.view.resolved = true; this.view.phase = 'result';
+      if (p.tLimit) { clearTimeout(p.tLimit); this.timers.delete(p.tLimit); }
+      if (cr) { const t = ss.cr = ss.cr || { full: 0, half: 0, zero: 0, pts: 0, n: 0 }; t[cr.tier]++; t.pts = round2(t.pts + cr.pts); t.n += cr.n; }
+      this.view.feedback = { ok, text, ms, cr: cr || null, t: nowMs() }; this.view.resolved = true; this.view.phase = 'result';
       this.view.revealed = this.view.revealed || !ok; this.view.found = ok && p.kind !== 'name' && p.kind !== 'sweep' ? p.targets.map(t => t.s + ':' + t.f) : this.view.found;
       if (!ok && p.kind !== 'sweep') this.view.found = p.targets.map(t => t.s + ':' + t.f);
       this.emit(); this.persistSoft();
@@ -2835,7 +2916,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         const spec = this.specOf(seg), atts = all.filter(r => r.sg === i);
         if (spec.kind === 'jam') { results.push({ title: seg.title || 'Jam', n: 0, jam: true, sec: Math.round(this.segState[i].usedMs / 1000) }); return; }
         const ev = CT.evalSegment(spec, atts, st);
-        const r = { unitId: seg.unitId, stepKey: seg.stepKey, title: seg.title || spec.title, role: seg.role, ev, spec: { kind: spec.kind } };
+        const r = { unitId: seg.unitId, stepKey: seg.stepKey, title: seg.title || spec.title, role: seg.role, ev, spec: { kind: spec.kind }, credits: this.segState[i].cr || null };
         const unscored = this.inputMode === 'off' && spec.track !== 'screen' && spec.mode !== 'screen';
         if (unscored) { r.unscored = true; r.ev = Object.assign({}, ev, { valid: false, pass: false }); }
         if (this.cfg.gated && seg.stepKey && CT.stepDef(seg.stepKey) && !unscored) {
@@ -2849,7 +2930,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         results.push(r);
       });
       CT.progressStore.save(prog); CT.progressStore.saveTiers(tiers);
-      const meta = this.meta(false); meta.results = results.map(r => ({ title: r.title, unitId: r.unitId, stepKey: r.stepKey, n: r.ev ? r.ev.n : 0, acc: r.ev ? r.ev.acc : 0, speed: r.ev ? r.ev.speed : null, pass: r.ev ? r.ev.pass : false, valid: r.ev ? r.ev.valid : false }));
+      const meta = this.meta(false); meta.results = results.map(r => ({ title: r.title, unitId: r.unitId, stepKey: r.stepKey, n: r.ev ? r.ev.n : 0, acc: r.ev ? r.ev.acc : 0, speed: r.ev ? r.ev.speed : null, pass: r.ev ? r.ev.pass : false, valid: r.ev ? r.ev.valid : false, pts: r.ev && r.ev.timed ? r.ev.pts : undefined, tot: r.ev && r.ev.timed ? r.ev.tot : undefined }));
       CT.sessionsStore.save(meta); CT.activeStore.set(null);
       this.results = results; this.view.results = results; this.emit();
       if (this.env.onDone) this.env.onDone(results, this);
@@ -2877,13 +2958,16 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     const scr = rs.filter(r => r.d === 'find' || r.d === 'build' || r.d === 'sweep');
     const oth = rs.filter(r => !(r.d === 'find' || r.d === 'build' || r.d === 'sweep'));
     let good = 0, tot = 0;
-    scr.forEach(r => { good += r.n || 1; tot += (r.n || 1) + (r.e || 0); });
-    oth.forEach(r => { good += r.c ? 1 : 0; tot += 1; });
+    // timed screen records carry pts (note points earned out of n); older ones count taps against misses
+    rs.filter(r => r.pts != null).forEach(r => { good += r.pts; tot += r.n || 1; });
+    scr.filter(r => r.pts == null).forEach(r => { good += r.n || 1; tot += (r.n || 1) + (r.e || 0); });
+    oth.filter(r => r.pts == null).forEach(r => { good += r.c ? 1 : 0; tot += 1; });
     return tot ? good / tot : null;
   }
   function speedOf(rs) {
     const v = [];
     rs.forEach(r => {
+      if (r.to) return; // timed out: no answer time
       if (r.d === 'find' || r.d === 'build' || r.d === 'sweep') v.push(r.ms / Math.max(1, r.n || 1));
       else if ((r.d === 'call' && r.c) || r.d === 'name') v.push(r.ms);
     });
@@ -3266,6 +3350,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
     micoff: '<path d="M15 10V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.6 2.5"/><path d="M5.5 11a6.5 6.5 0 0 0 10.6 5M18.4 12.5c.1-.5.1-1 .1-1.5M12 17.5V21M4 4l16 16"/>',
     clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2.5h4"/>',
+    half: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
     noclock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4M5 5l14 14"/>',
     band: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
     play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>',
@@ -3345,7 +3430,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const od = s.tasks, w = d => CT.degWordPlural(d, q);
       const line = od.length === 1 ? 'Tap all the ' + w(od[0]) : 'All the ' + od.map(w).join(', then ');
       pages.push({ pic: `<div class="coachseq">${seqGlyph(od, q, 46)}</div><div class="coachboard">${coachBoard(od.slice(0, -1), od[od.length - 1])}</div>`, line, sub: 'The highlighted fret number is the lowest root.' });
-      pages.push({ pic: `<div class="coachchips">${pill('target', pass + ' to pass', 'big')}${pill('noclock', 'Untimed', 'big')}${pill('eye', 'Show = miss', 'big')}</div>`, line: 'Pass to unlock the next level' });
+      pages.push({ pic: `<div class="coachchips">${pill('target', pass + ' to pass', 'big')}${pill('clock', timeLabel(st.screenTime), 'big')}${pill('eye', 'Show = miss', 'big')}</div>`, line: 'Pass to unlock the next level' });
       return pages;
     }
     const need = st.sessionsNeeded || 2, secs = ((st.speedMs + 500) / 1000).toFixed(1) + ' s';
@@ -3387,7 +3472,9 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   }
   const legend = () => `<div class="glegend"><span>${glyph('R', 'major', 16)}Root</span><span>${glyph('3', 'major', 16)}3rd</span><span>${glyph('5', 'major', 16)}5th</span></div>`;
 
-  CT.kit = { I, glyph, seqGlyph, ring, stepper, pill, stepFace, coachHTML, coachPages, howStrip, legend, RUNG_SHORT };
+  // full-credit time for a screen prompt with n notes, as a short label: n+1 s, n s, n−1 s
+  function timeLabel(off) { off = off == null ? 1 : +off; return 'n' + (off > 0 ? '+' + off : off < 0 ? '−' + (-off) : '') + ' s'; }
+  CT.kit = { timeLabel, I, glyph, seqGlyph, ring, stepper, pill, stepFace, coachHTML, coachPages, howStrip, legend, RUNG_SHORT };
   if (typeof module !== 'undefined') module.exports = CT;
 })();
 
@@ -3616,7 +3703,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const fs = CT.screenFrontier(prog);
       if (fs) {
         const s0 = CT.stepDef(fs.stepKey), done = CT.SCREEN.filter(x => CT.isMastered(prog, 'ALL', x.key)).length;
-        h += `<div class="card hero"><div class="herotop">${K.ring(done / CT.SCREEN.length, 84, 7, 'var(--acc)', null, K.seqGlyph(s0.tasks, q, s0.tasks.length > 1 ? 26 : 48))}<div class="grow"><div class="caps small">Level ${done + 1} of ${CT.SCREEN.length}</div><div class="herot">${esc(s0.title)}</div><div class="pills">${K.pill('target', st.accPct + '%')}${K.pill('noclock', 'Untimed')}</div></div>${help(s0.key)}</div>
+        h += `<div class="card hero"><div class="herotop">${K.ring(done / CT.SCREEN.length, 84, 7, 'var(--acc)', null, K.seqGlyph(s0.tasks, q, s0.tasks.length > 1 ? 26 : 48))}<div class="grow"><div class="caps small">Level ${done + 1} of ${CT.SCREEN.length}</div><div class="herot">${esc(s0.title)}</div><div class="pills">${K.pill('target', st.accPct + '%')}${K.pill('clock', K.timeLabel(st.screenTime))}</div></div>${help(s0.key)}</div>
           <div class="ctlrow">${K.stepper('count-step', st.promptCount, 'prompts')}${seg('set', 'quality', [['major', 'Maj'], ['minor', 'min'], ['mix', 'Mix']], st.quality)}</div>
           <button class="btn primary block" data-act="start-screen">${I('play', 18)}Start</button></div>`;
       } else h += `<div class="card hero"><div class="herotop"><span class="pico">${I('check', 30)}</span><div class="grow"><div class="herot">All levels passed</div><div class="small">Retake any level below.</div></div></div></div>`;
@@ -3777,6 +3864,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     instrument: ['instrument', 'electricLimit'],
     listening: ['micSens', 'micOffsetMs', 'keysWithMic', 'strictOctave'],
     practice: ['quality', 'promptCount', 'keyOrder', 'showRoots', 'shapeDiagram', 'fretSound', 'countIn', 'metronomeCall', 'wakeLock'],
+    screen: ['screenTime'],
     mastery: ['accPct', 'speedMs', 'sessionsNeeded', 'minKeys'],
     landings: ['timing', 'loopBars', 'barsEach'],
     backing: ['style', 'tempoAdj', 'swing', 'levels', 'brightness', 'reverb', 'richness', 'variety', 'vinyl'],
@@ -3792,6 +3880,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     if (g === 'listening' && A.mic) A.mic.refreshGate();
   }
   function settingsHTML() {
+    const K = CT.kit;
     const st = A.settings; let h = `<h1>Settings</h1><div class="sub">${CT.store.ok() ? 'Saved on this device' : 'Storage is blocked here. Export your data to keep it.'}</div>`;
     h += `<h2>Pathway</h2><div class="card"><div class="row"><div class="grow"><b>${PATHS[A.pathway || 'screen'].name}</b><div class="small">${PATHS[A.pathway || 'screen'].line}</div></div><button class="btn sm" data-act="change-path">Switch</button></div></div>`;
     h += `${head('Appearance', 'appearance')}<div class="card"><div class="field" style="margin:0"><label>Theme</label>${seg('set', 'theme', [['dark', 'Dark'], ['light', 'Light'], ['auto', 'Auto']], st.theme)}</div></div>`;
@@ -3808,6 +3897,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       ${sw('showRoots', 'Show roots as anchors', 'Roots appear on the diagram while you hunt for 3rds and 5ths')}
       <div class="field"><label>Shape diagram</label>${seg('set', 'shapeDiagram', [['always', 'Always'], ['after', 'After answer'], ['off', 'Off']], st.shapeDiagram)}</div>
       ${sw('fretSound', 'Fret sounds', 'Tapping a fret on the diagram plays its note')}${sw('countIn', 'Count-in bar before backing tracks')}${sw('metronomeCall', 'Metronome click during guitar prompts')}${sw('wakeLock', 'Keep the screen awake in sessions')}</div>`;
+    h += `${head('Screen practice', 'screen')}<div class="card"><div class="field" style="margin-top:0"><label>Time for full points</label>${seg('set', 'screenTime', CT.SCREEN_TIME_OFFSETS.map(o => [o, o > 0 ? '+' + o : o < 0 ? '−' + (-o) : '0']), st.screenTime)}</div><div class="small">${K.timeLabel(st.screenTime)} per prompt, where n is the notes to find. Never under 1 s. Up to 1 s over earns half.</div></div>`;
     h += `${head('Mastery', 'mastery')}<div class="card">${range('accPct', 'Accuracy needed', 70, 100, 1, RANGEFMT.accPct)}${range('speedMs', 'Response time per target', 1000, 4000, 100, RANGEFMT.speedMs)}
       <div class="field"><label>Clean sessions in a row</label>${seg('set', 'sessionsNeeded', [[1, '1'], [2, '2'], [3, '3']], st.sessionsNeeded)}</div>
       <div class="field"><label>Keys per session</label>${seg('set', 'minKeys', [[1, '1'], [2, '2'], [3, '3'], [4, '4']], st.minKeys)}</div>
@@ -3839,7 +3929,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       const K = CT.kit, I = K.I;
       const s = CT.stepDef(sh.k), t = CT.stepStatus(prog, sh.u, sh.k, st), e = (prog[sh.u] && prog[sh.u][sh.k]) || { sessions: [] };
       const cnt = sh.count || st.promptCount, q = st.quality === 'minor' ? 'minor' : 'major', face = K.stepFace(s, q), scr = s.track === 'screen';
-      let h = `<div class="sheet"><div class="herotop"><span class="heropic">${face.pic}</span><div class="grow"><div class="caps small">${esc(scr ? 'Screen level' : unitName(sh.u))}</div><div class="herot">${esc(s.title)}</div><div class="pills">${K.pill('target', st.accPct + '%')}${scr ? K.pill('noclock', 'Untimed') : s.kind === 'land' ? K.pill('metro', '170 ms') : K.pill('clock', ((st.speedMs + 500) / 1000).toFixed(1) + ' s')}</div></div><button class="xbtn" data-act="coach" data-k="${sh.k}" aria-label="How it works">${I('help', 22)}</button></div>`;
+      let h = `<div class="sheet"><div class="herotop"><span class="heropic">${face.pic}</span><div class="grow"><div class="caps small">${esc(scr ? 'Screen level' : unitName(sh.u))}</div><div class="herot">${esc(s.title)}</div><div class="pills">${K.pill('target', st.accPct + '%')}${scr ? K.pill('clock', K.timeLabel(st.screenTime)) : s.kind === 'land' ? K.pill('metro', '170 ms') : K.pill('clock', ((st.speedMs + 500) / 1000).toFixed(1) + ' s')}</div></div><button class="xbtn" data-act="coach" data-k="${sh.k}" aria-label="How it works">${I('help', 22)}</button></div>`;
       if (!scr && t.unlocked) h += `<div class="rrow" style="margin-top:12px"><span class="grow small">Passes in a row</span><span class="bigpips">${Array.from({ length: t.need }, (_, i) => `<i class="${t.mastered || i < t.recentPass ? 'p' : ''}"></i>`).join('')}</span></div>`;
       if (e.sessions.length) h += `<div class="hbars">${e.sessions.slice(-8).map(x => `<div class="hb"><div class="hbt"><i style="height:${Math.round(x.acc * 100)}%;background:${x.pass ? 'var(--acc)' : 'var(--R)'}"></i></div><span>${pct(x.acc)}</span></div>`).join('')}</div>`;
       if (s.kind === 'land') { const tier = CT.tierOf(CT.progressStore.tiers(), sh.u, s.rung); h += `<div class="rrow" style="margin-top:10px">${I('metro', 18)}<span class="grow small">Tempo ${tier + 1} of 5</span><b>${CT.tempoFor(st.style, s.rung, tier, st.tempoAdj)} bpm</b></div>`; }
@@ -3994,7 +4084,10 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     const seg = s.cfg.segments[Math.max(0, s.segIdx)] || s.cfg.segments[0]; const spec = s.specOf(seg), land = v.kind === 'land' || v.kind === 'jam';
     const q = v.pl ? v.pl.q : 'major';
     const wide = window.innerWidth > window.innerHeight && window.innerHeight <= 520;
-    const fbTxt = v.feedback ? `<div class="fb ${v.feedback.ok ? 'ok' : 'bad'}">${esc(v.feedback.text)}</div>` : '<div class="fb"></div>';
+    const cr = v.feedback && v.feedback.cr;
+    const fbTxt = cr ? `<div class="fb cr cr-${cr.tier}" data-tier="${cr.tier}">${I(cr.tier === 'full' ? 'check' : cr.tier === 'half' ? 'half' : 'x', 20)}<b>${esc(v.feedback.text)}</b></div>`
+      : v.feedback ? `<div class="fb ${v.feedback.ok ? 'ok' : 'bad'}">${esc(v.feedback.text)}</div>` : '<div class="fb"></div>';
+    const tbar = v.allowMs && !land ? `<div class="ptime${v.resolved ? ' done' : ''}"><i id="ptbar"${cr ? ` class="cr-${cr.tier}"` : ''}></i></div>` : '';
     const showBtn = v.resolved ? '' : `<button class="btn sm ghost" data-act="reveal">${I('eye', 18)}Show</button>`;
     const playing = (spec.kind === 'degree' && (spec.mode === 'play' || v.phase === 'play')) || spec.kind === 'sweep';
     let ctl = '';
@@ -4026,7 +4119,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     const stepKey = seg.stepKey || (spec.key && CT.stepDef(spec.key) ? spec.key : null);
     const toast = v.notice && v.status !== 'paused' ? `<div class="toast">${I(v.micOff ? 'micoff' : 'help', 18)}<span>${esc(v.notice)}</span></div>` : '';
     root.innerHTML = `<div class="sess"><div class="shead"><button class="iconbtn" data-act="s-pause" aria-label="Pause">${I('pause', 18)}</button><div class="prog" id="prog">${progHTML(v, s)}</div><div id="timer">${timerText(v, s)}</div>${land ? `<button class="iconbtn gearbtn" data-act="style-opts" aria-label="Band options">${CT.styleUI.IC.gear}</button>` : ''}${stepKey ? `<button class="iconbtn" data-act="s-help" data-k="${stepKey}" aria-label="How it works">${I('help', 18)}</button>` : ''}</div>${toast}
-      <div class="lcol"><div class="prompt">${land ? '' : chordChips}${diagram}${goal}</div>${land && !wide ? '' : `<div class="ctl-slot">${ctl}</div>`}</div>
+      <div class="lcol"><div class="prompt">${land ? '' : chordChips}${diagram}${goal}${tbar}</div>${land && !wide ? '' : `<div class="ctl-slot">${ctl}</div>`}</div>
       <div class="rcol"><div class="boardwrap" id="boardbox">${boardHTML(v, s)}</div>${land && !wide ? `<div class="controls">${ctl}</div>` : ''}</div>${ov}</div>`;
     if (land) { A.landSig = ''; A.staffSig = ''; updateLand(); }
     paintLevels();
@@ -4057,6 +4150,15 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     el.style.strokeDashoffset = (C * (1 - frac)).toFixed(1);
     if (frac === 0) el.style.stroke = 'var(--bad)';
   }
+  // thin countdown under a timed screen prompt: full-credit time in the accent colour, then the half-credit second in amber
+  function paintPromptTime() {
+    const s = A.session, el = $('#ptbar'); if (!s || !el || !s.prompt || !s.prompt.timed) return;
+    const p = s.prompt; if (p.resolved || s.status !== 'running') return;
+    const used = performance.now() - p.t0, al = p.allowMs;
+    const half = used > al, frac = half ? Math.max(0, 1 - (used - al) / CT.SCREEN_GRACE_MS) : 1 - used / al;
+    el.style.width = (frac * 100).toFixed(1) + '%';
+    if (half !== el.classList.contains('late')) el.classList.toggle('late', half);
+  }
   function updateLand() {
     const s = A.session; if (!s || !s.land) return;
     const p = landPanel(s); if (!p.html) return;
@@ -4070,7 +4172,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     if (A.session) {
       if (A.session.land && A.session.status === 'running') updateLand();
       else if (A.session.view && A.session.view.wrongCells && A.session.view.wrongCells.length) { const bb = $('#boardbox'); if (bb && A.session.view.kind !== 'land') bb.innerHTML = boardHTML(A.session.view, A.session); }
-      paintLevels(); paintTimer();
+      paintLevels(); paintTimer(); paintPromptTime();
       A.raf = requestAnimationFrame(frame);
     }
   }
@@ -4091,10 +4193,12 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       h += `<div class="rring">${K.ring(main.unscored ? 0 : ev.acc, 170, 14, col, st.accPct / 100, `<div class="rbig">${main.unscored ? '–' : pct(ev.acc)}</div>${status}`)}<div class="small rmark"><i></i>${st.accPct}% line</div></div>`;
       if (main.unscored) h += `<div class="notice">${I('micoff', 16)} The mic wasn't working, so nothing was scored.</div>`;
       const spd = ev.speed == null ? '–' : ev.speedKind === 'off' ? Math.round(ev.speed) + ' ms' : (ev.speed / 1000).toFixed(1) + 's';
-      h += `<div class="rstats"><div><span>${I('target', 18)}</span><b>${ev.n}</b><small>${land ? 'landings' : 'prompts'}</small></div><div><span>${I(land ? 'metro' : 'clock', 18)}</span><b>${spd}</b><small>${land ? 'off the beat' : 'per note'}</small></div><div><span class="fl">${I('flame', 18)}</span><b>${S.streak || 0}</b><small>day streak</small></div></div>`;
+      const ptsTile = ev.timed ? `<div class="rpts"><span>${I('target', 18)}</span><b>${Math.round(ev.pts * 10) / 10}<small>/${ev.tot}</small></b><small>notes</small></div>` : `<div><span>${I('target', 18)}</span><b>${ev.n}</b><small>${land ? 'landings' : 'prompts'}</small></div>`;
+      h += `<div class="rstats">${ptsTile}<div><span>${I(land ? 'metro' : 'clock', 18)}</span><b>${spd}</b><small>${land ? 'off the beat' : 'per note'}</small></div><div><span class="fl">${I('flame', 18)}</span><b>${S.streak || 0}</b><small>day streak</small></div></div>`;
+      const crs = main.credits; if (ev.timed && crs) h += `<div class="card rcred">${[['full', 'check'], ['half', 'half'], ['zero', 'x']].map(([k, ic]) => `<span class="cr-${k}" data-k="${k}">${I(ic, 18)}<b>${crs[k]}</b></span>`).join('')}</div>`;
       // per-shape accuracy
       const atts = CT.log.all().filter(r => r.s === s.id), byU = {};
-      atts.forEach(r => { if (!r.u || r.u === 'ALL') return; const b = byU[r.u] = byU[r.u] || { ok: 0, n: 0 }; if (r.d === 'find') { b.ok += r.n; b.n += r.n + (r.e || 0); } else { b.ok += r.c ? 1 : 0; b.n += 1; } });
+      atts.forEach(r => { if (!r.u || r.u === 'ALL') return; const b = byU[r.u] = byU[r.u] || { ok: 0, n: 0 }; if (r.pts != null) { b.ok += r.pts; b.n += r.n || 1; } else if (r.d === 'find') { b.ok += r.n; b.n += r.n + (r.e || 0); } else { b.ok += r.c ? 1 : 0; b.n += 1; } });
       const us = CT.UNITS.filter(u => byU[u.id]);
       if (us.length > 1) h += `<div class="card rbars"><div class="caps tiny vert">Shapes</div>${us.map(u => { const a = byU[u.id].ok / Math.max(1, byU[u.id].n); return `<div class="rb"><div class="rbt"><i style="height:${Math.round(a * 100)}%;background:${a >= st.accPct / 100 ? 'var(--acc)' : 'var(--R)'}"></i></div><span>${u.shapes.join('+')}</span></div>`; }).join('')}</div>`;
       if (main.recentPass != null && ev.valid && main.spec.kind !== 'task' && !main.mastered) h += `<div class="card rrow"><span class="grow">Passes in a row</span><span class="bigpips">${Array.from({ length: main.need || st.sessionsNeeded }, (_, i) => `<i class="${i < main.recentPass ? 'p' : ''}"></i>`).join('')}</span></div>`;

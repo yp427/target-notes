@@ -89,6 +89,18 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     return { unitId, segs: [{ unitId, stepKey: main.key, count, sec: 36000, role: 'main' }], count, main: main.key };
   }
 
+  // ---- screen timing ----
+  // Full credit within max(1, n + offset) seconds of the prompt appearing, half credit up to 1 s later, then none.
+  const SCREEN_GRACE_MS = 1000, SCREEN_TIME_OFFSETS = [-1, 0, 1, 2, 3, 4];
+  function screenAllowMs(n, off) { const o = SCREEN_TIME_OFFSETS.indexOf(+off) >= 0 ? +off : 1; return Math.max(1, n + o) * 1000; }
+  function timeCredit(ms, allowMs) { return ms <= allowMs ? 1 : ms <= allowMs + SCREEN_GRACE_MS ? 0.5 : 0; }
+  // Timed screen score: note points earned over notes asked for. Untimed records (older app versions) count n - e.
+  function screenScore(rs) {
+    let pts = 0, tot = 0;
+    rs.forEach(a => { tot += a.n || 1; pts += a.pts != null ? a.pts : Math.max(0, (a.n || 1) - (a.e || 0)); });
+    return { pts: Math.round(pts * 100) / 100, tot, acc: tot ? pts / tot : 0 };
+  }
+
   // ---- evaluation ----
   function median(a) { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y), m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
   function evalSegment(step, attempts, st) {
@@ -112,10 +124,21 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     if (step.kind === 'task') {
       const fr = attempts.filter(a => a.d === 'find'), qs = new Set(fr.map(a => a.qn));
       const taps = fr.reduce((x, a) => x + a.n, 0), errs = fr.reduce((x, a) => x + (a.e || 0), 0);
-      out.n = qs.size; out.acc = taps ? taps / (taps + errs) : 0; out.speed = median(fr.map(a => a.ms / Math.max(1, a.n))); out.speedKind = 'ms';
+      out.n = qs.size; out.acc = taps ? taps / (taps + errs) : 0; out.speed = median(fr.filter(a => !a.to).map(a => a.ms / Math.max(1, a.n))); out.speedKind = 'ms';
+      if (fr.some(a => a.pts != null)) { const sc = screenScore(fr); out.acc = sc.acc; out.pts = sc.pts; out.tot = sc.tot; out.timed = true; }
       out.keys = new Set(fr.map(a => a.k + a.q)).size;
       out.valid = qs.size >= 10; out.pass = out.valid && out.acc >= A;
       if (out.valid && !out.pass) out.note = 'accuracy';
+      return out;
+    }
+    if (step.mode === 'screen' && attempts.some(a => a.pts != null)) {
+      // timed tap drills: time is inside the score, so there is no separate speed bar
+      const rs = attempts.filter(a => a.d === 'find' || a.d === 'build' || a.d === 'name'), sc = screenScore(rs);
+      out.n = rs.length; out.acc = sc.acc; out.pts = sc.pts; out.tot = sc.tot; out.timed = true;
+      out.speed = median(rs.filter(a => !a.to).map(a => a.ms / Math.max(1, a.n || 1))); out.speedKind = 'ms';
+      out.valid = out.n >= 8 || (step.kind === 'build' && out.n >= 5);
+      out.pass = out.valid && out.acc >= A && out.keys >= st.minKeys;
+      if (out.valid && !out.pass) out.note = out.acc < A ? 'accuracy' : 'keys';
       return out;
     }
     const finds = attempts.filter(a => a.d === 'find' || a.d === 'build');
@@ -150,7 +173,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     prog[unitId] = prog[unitId] || {};
     const e = prog[unitId][step.key] = prog[unitId][step.key] || { sessions: [], mastered: false };
     if (ev.valid) {
-      e.sessions.push({ sid, ts: Date.now(), n: ev.n, acc: Math.round(ev.acc * 1000) / 1000, speed: ev.speed == null ? null : Math.round(ev.speed), pass: ev.pass, keys: ev.keys });
+      e.sessions.push({ sid, ts: Date.now(), n: ev.n, acc: Math.round(ev.acc * 1000) / 1000, speed: ev.speed == null ? null : Math.round(ev.speed), pass: ev.pass, keys: ev.keys, tm: ev.timed ? 1 : undefined });
       if (e.sessions.length > 30) e.sessions.shift();
       const need = needFor(step, st), last = e.sessions.slice(-need);
       if (!e.mastered && last.length >= need && last.every(x => x.pass)) { e.mastered = true; e.masteredAt = Date.now(); }
@@ -169,6 +192,6 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     return { core: done / CORE.length, adv: adv / ADV.length, coreDone: done, coreTotal: CORE.length, advDone: adv, advTotal: ADV.length };
   }
 
-  Object.assign(CT, { SCREEN, PLAY, SCR, screenFrontier, planScreen, needFor, STEPS, stepDef, CORE, ADV, isMastered, coreDone, unitUnlocked, stepUnlocked, frontier, planGuitar, evalSegment, recordResult, stepStatus, unitProgress, tierOf, tierKey, median });
+  Object.assign(CT, { SCREEN_GRACE_MS, SCREEN_TIME_OFFSETS, screenAllowMs, timeCredit, screenScore, SCREEN, PLAY, SCR, screenFrontier, planScreen, needFor, STEPS, stepDef, CORE, ADV, isMastered, coreDone, unitUnlocked, stepUnlocked, frontier, planGuitar, evalSegment, recordResult, stepStatus, unitProgress, tierOf, tierKey, median });
   if (typeof module !== 'undefined') module.exports = CT;
 })();
