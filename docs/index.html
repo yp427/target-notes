@@ -693,6 +693,9 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     if (!s.v2) { delete s.packetMin; delete s.screenCount; s.promptCount = 20; s.metronomeCall = false; s.v2 = true; set('settings', s); }
     // v3: mic gate rework. Old gates (default 20, calibrated min 12) were too high for a phone mic; lower them and ask for a fresh calibration
     if (!s.v3) { if (typeof s.gate === 'number') s.gate = Math.min(s.gate, 0.006); if (s.calibrated) s.calibrated = false; s.v3 = true; set('settings', s); }
+    // v4: timed, note-weighted Screen scoring. Yash asked for a clean start: history, progress and any paused
+    // session go once; settings, calibration and band options stay.
+    if (!s.v4) { wipe(); s.v4 = true; set('settings', s); }
     const out = JSON.parse(JSON.stringify(DEFAULTS));
     for (const k in s) {
       if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k]) && out[k] && typeof out[k] === 'object') Object.assign(out[k], s[k]);
@@ -754,7 +757,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   function importAll(text) {
     const o = JSON.parse(text);
     if (!o || (o.app !== 'targetnote' && o.app !== 'target-notes' && o.app !== 'chord-tones')) throw new Error('Not a targetnote export');
-    set('settings', o.settings || {}); logReplace(o.log || []); set('sessions', o.sessions || []);
+    set('settings', Object.assign({}, o.settings || {}, { v4: true })); logReplace(o.log || []); set('sessions', o.sessions || []);
     set('progress', o.progress || {}); set('tiers', o.tiers || {});
     if (o.styleOpts && CT.setAllStyleOpts) CT.setAllStyleOpts(o.styleOpts);
   }
