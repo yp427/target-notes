@@ -1947,6 +1947,45 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     this.count++; this.last = { s, f, midi, via };
     return this.last;
   };
+  // A note that rings until release(): the sample's attack and body, then a short stretch of its tail looped
+  // (a whole number of periods of the sampled pitch, so the loop point lands in phase) with a slow natural
+  // decay on top. Used by the launch splash arpeggio.
+  FretSound.prototype.hold = function (s, f, t) {
+    const c = this.ctx; if (!c) return null;
+    t = Math.max(t || 0, c.currentTime + 0.003);
+    const midi = CT.OPEN[s] + f, out = this.bus(), g = c.createGain(); let src, via;
+    const S = CT.gtrSamples && CT.gtrSamples();
+    if (S) {
+      const sl = CT.gtrSlot(midi, 0.8), fs = 440 * Math.pow(2, (midi - 69) / 12) / sl.rate;
+      src = c.createBufferSource(); src.buffer = S.buf; src.playbackRate.value = sl.rate;
+      const per = 1 / fs, n = Math.max(1, Math.round(0.12 / per));
+      // fine-tune the loop length so the waveform just after the end matches the start (no click)
+      const d = S.buf.getChannelData(0), sr = S.buf.sampleRate, i0 = Math.round((sl.start + 1.1) * sr);
+      const L0 = Math.round(n * per * sr), half = Math.ceil(per * sr / 2); let bestL = L0, bestE = Infinity;
+      for (let L = L0 - half; L <= L0 + half; L++) {
+        let e = 0; for (let k = -16; k < 16; k++) { const x = d[i0 + k] - d[i0 + L + k]; e += x * x; }
+        if (e < bestE) { bestE = e; bestL = L; }
+      }
+      src.loop = true; src.loopStart = i0 / sr; src.loopEnd = (i0 + bestL) / sr;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1.25, t + 0.006);
+      // the sample decays by itself until the loop starts; from there hold a gentle decay
+      g.gain.setTargetAtTime(0.75, t + 1.1 / sl.rate, 1.5);
+      src.connect(g); src.start(t, sl.start); via = 'sample';
+    } else {
+      src = c.createOscillator(); src.type = 'triangle'; src.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.2, t + 0.004); g.gain.setTargetAtTime(0.08, t + 0.01, 0.5);
+      src.connect(g); src.start(t); via = 'synth';
+    }
+    const fade = c.createGain(); g.connect(fade); fade.connect(out);
+    this.count++; this.last = { s, f, midi, via };
+    return { g, fade, src, midi, via };
+  };
+  // fade held notes out together: a smooth S-shaped ramp to silence over dur seconds, on each note's own fade stage
+  FretSound.prototype.release = function (voices, t, dur) {
+    const N = 64, curve = new Float32Array(N);
+    for (let i = 0; i < N; i++) curve[i] = 0.5 * (1 + Math.cos(Math.PI * i / (N - 1)));
+    voices.forEach(v => { if (!v) return; try { v.fade.gain.setValueCurveAtTime(curve, t, dur); v.src.stop(t + dur + 0.05); } catch (e) { } });
+  };
   Object.assign(CT, { FretSound });
   if (typeof module !== 'undefined') module.exports = CT;
 })();
@@ -4315,9 +4354,10 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     A.session.tap(+hit.dataset.s, +hit.dataset.f);
   }
   // Launch splash: a slow C major 7 arpeggio in open position (C on the A string 3rd fret, then open G, B and
-  // high E), each note left ringing. The ripple starts on the second note. Phones block sound until a tap, so
+  // high E), 400 ms apart. The notes ring until a second after the landing page appears, then fade out over
+  // 1.5 s. The ripple starts on the second note. Phones block sound until a tap, so
   // when the audio context can't start by itself the splash shows "Tap to start" and waits for one.
-  const SPLASH_ARP = [[1, 3], [3, 0], [4, 0], [5, 0]], SPLASH_GAP = 600;
+  const SPLASH_ARP = [[1, 3], [3, 0], [4, 0], [5, 0]], SPLASH_GAP = 400, SPLASH_HOLD = 1.0, SPLASH_FADE = 1.5;
   function splashChord() {
     const S = window.tnSplash; S.waiting = true;
     const gtr = CT.loadGuitar ? CT.loadGuitar().catch(() => null) : Promise.resolve(null);
@@ -4327,8 +4367,14 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       ['touchend', 'click', 'keydown'].forEach(t => document.removeEventListener(t, onTap, true));
       // give the samples a moment if they are still decoding, otherwise the synth pluck plays
       Promise.race([gtr, new Promise(r => setTimeout(r, 700))]).then(() => {
-        SPLASH_ARP.forEach(([st, f], i) => setTimeout(() => { if (A.fret) A.fret.play(st, f); if (i === 1) S.go(); }, i * SPLASH_GAP));
+        // notes scheduled on the audio clock so the spacing is exact; the ripple starts with the second one
+        const t0 = A.ctx.currentTime + 0.03; A.splashT0 = performance.now() + 30;
+        const held = SPLASH_ARP.map(([st, f], i) => A.fret.hold(st, f, t0 + i * SPLASH_GAP / 1000));
+        setTimeout(() => S.go(), 30 + SPLASH_GAP);
         A.splashNotes = SPLASH_ARP.map(([st, f]) => CT.OPEN[st] + f);
+        // ring on for a second after the landing page appears, then fade to silence over 1.5 s
+        const wait = () => { if (!S.done) return setTimeout(wait, 40); A.fret.release(held, A.ctx.currentTime + SPLASH_HOLD, SPLASH_FADE); A.splashRelease = performance.now(); };
+        wait();
       });
     };
     let ctxOK = false;

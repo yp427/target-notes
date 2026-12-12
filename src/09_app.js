@@ -862,9 +862,10 @@
     A.session.tap(+hit.dataset.s, +hit.dataset.f);
   }
   // Launch splash: a slow C major 7 arpeggio in open position (C on the A string 3rd fret, then open G, B and
-  // high E), each note left ringing. The ripple starts on the second note. Phones block sound until a tap, so
+  // high E), 400 ms apart. The notes ring until a second after the landing page appears, then fade out over
+  // 1.5 s. The ripple starts on the second note. Phones block sound until a tap, so
   // when the audio context can't start by itself the splash shows "Tap to start" and waits for one.
-  const SPLASH_ARP = [[1, 3], [3, 0], [4, 0], [5, 0]], SPLASH_GAP = 600;
+  const SPLASH_ARP = [[1, 3], [3, 0], [4, 0], [5, 0]], SPLASH_GAP = 400, SPLASH_HOLD = 1.0, SPLASH_FADE = 1.5;
   function splashChord() {
     const S = window.tnSplash; S.waiting = true;
     const gtr = CT.loadGuitar ? CT.loadGuitar().catch(() => null) : Promise.resolve(null);
@@ -874,8 +875,14 @@
       ['touchend', 'click', 'keydown'].forEach(t => document.removeEventListener(t, onTap, true));
       // give the samples a moment if they are still decoding, otherwise the synth pluck plays
       Promise.race([gtr, new Promise(r => setTimeout(r, 700))]).then(() => {
-        SPLASH_ARP.forEach(([st, f], i) => setTimeout(() => { if (A.fret) A.fret.play(st, f); if (i === 1) S.go(); }, i * SPLASH_GAP));
+        // notes scheduled on the audio clock so the spacing is exact; the ripple starts with the second one
+        const t0 = A.ctx.currentTime + 0.03; A.splashT0 = performance.now() + 30;
+        const held = SPLASH_ARP.map(([st, f], i) => A.fret.hold(st, f, t0 + i * SPLASH_GAP / 1000));
+        setTimeout(() => S.go(), 30 + SPLASH_GAP);
         A.splashNotes = SPLASH_ARP.map(([st, f]) => CT.OPEN[st] + f);
+        // ring on for a second after the landing page appears, then fade to silence over 1.5 s
+        const wait = () => { if (!S.done) return setTimeout(wait, 40); A.fret.release(held, A.ctx.currentTime + SPLASH_HOLD, SPLASH_FADE); A.splashRelease = performance.now(); };
+        wait();
       });
     };
     let ctxOK = false;
