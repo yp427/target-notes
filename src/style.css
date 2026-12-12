@@ -342,3 +342,9 @@ h2 .ic{display:inline-block;vertical-align:-2px;margin-right:2px}
 .so-sum b{font-size:22px}.so-sum .so-ics{display:flex;gap:6px;flex:1;color:var(--acc)}.so-sum .so-ics svg{width:26px;height:26px}
 .so-sum .so-gear svg{width:24px;height:24px;color:var(--dim)}
 .gearbtn svg{width:22px;height:22px}
+
+/* revert-to-defaults button beside a settings heading; shown only when the group differs from its defaults */
+h2.shead{display:flex;align-items:center;min-height:28px}
+h2.shead .revert{margin-left:auto;display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin-top:-6px;margin-bottom:-6px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:0}
+h2.shead .revert svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+h2.shead .revert:active{transform:scale(.92)}
