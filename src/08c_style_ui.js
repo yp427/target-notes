@@ -21,7 +21,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     shaker: sv('<rect x="11" y="4" width="10" height="20" rx="5" transform="rotate(20 16 14)"/><path d="M8 26l2-1M24 6l-1.6 1.2M6 20l2 .3M26 10l-1.8.6"/>'),
     play: sv('<path d="M10 7l15 9-15 9z" class="f"/>'),
     stop: sv('<rect x="9" y="9" width="14" height="14" rx="2" class="f"/>'),
-    reset: sv('<path d="M7 16a9 9 0 1 0 3-6.7"/><path d="M7 5v5h5"/>'),
+    reset: sv('<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>'),
     close: sv('<path d="M8 8l16 16M24 8L8 24"/>'),
     gear: sv('<path d="M5 9h13M24 9h3M5 23h3M14 23h13"/><circle cx="21" cy="9" r="3"/><circle cx="11" cy="23" r="3"/><path d="M5 16h7M18 16h9"/><circle cx="15" cy="16" r="3"/>')
   };
