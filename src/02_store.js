@@ -39,6 +39,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     micOffsetMs: 0, gate: 0.006, calibrated: false, micSens: 'normal', playRms: 0,
     unlockAll: false, wakeLock: true, openMode: false, countIn: true,
     metronomeCall: false, fretSound: true,
+    screenTime: 1,           // seconds added to the note count for a full-credit screen prompt: -1..4 (never under 1 s)
     shapeDiagram: 'always',  // always | after | off: the CAGED shape diagram on prompts
     theme: 'dark'            // dark | light | auto (follows the system)
   };
@@ -115,7 +116,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   }
   function exportCSV() {
     const rows = logAll();
-    const cols = ['t', 's', 'd', 'u', 'k', 'q', 'g', 'c', 'ms', 'e', 'i', 'st', 'tp', 'off', 'an', 'rung', 'n', 'ins', 'step', 'p', 'qn', 'tk'];
+    const cols = ['t', 's', 'd', 'u', 'k', 'q', 'g', 'c', 'ms', 'e', 'i', 'st', 'tp', 'off', 'an', 'rung', 'n', 'ins', 'step', 'p', 'qn', 'tk', 'pts', 'al', 'tc', 'to'];
     const lines = [cols.join(',')];
     for (const r of rows) lines.push(cols.map(c => {
       let v = r[c]; if (v == null) return ''; if (Array.isArray(v)) v = v.join('|');

@@ -15,13 +15,16 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     const scr = rs.filter(r => r.d === 'find' || r.d === 'build' || r.d === 'sweep');
     const oth = rs.filter(r => !(r.d === 'find' || r.d === 'build' || r.d === 'sweep'));
     let good = 0, tot = 0;
-    scr.forEach(r => { good += r.n || 1; tot += (r.n || 1) + (r.e || 0); });
-    oth.forEach(r => { good += r.c ? 1 : 0; tot += 1; });
+    // timed screen records carry pts (note points earned out of n); older ones count taps against misses
+    rs.filter(r => r.pts != null).forEach(r => { good += r.pts; tot += r.n || 1; });
+    scr.filter(r => r.pts == null).forEach(r => { good += r.n || 1; tot += (r.n || 1) + (r.e || 0); });
+    oth.filter(r => r.pts == null).forEach(r => { good += r.c ? 1 : 0; tot += 1; });
     return tot ? good / tot : null;
   }
   function speedOf(rs) {
     const v = [];
     rs.forEach(r => {
+      if (r.to) return; // timed out: no answer time
       if (r.d === 'find' || r.d === 'build' || r.d === 'sweep') v.push(r.ms / Math.max(1, r.n || 1));
       else if ((r.d === 'call' && r.c) || r.d === 'name') v.push(r.ms);
     });

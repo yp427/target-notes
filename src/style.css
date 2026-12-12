@@ -348,3 +348,14 @@ h2.shead{display:flex;align-items:center;min-height:28px}
 h2.shead .revert{margin-left:auto;display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin-top:-6px;margin-bottom:-6px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:0}
 h2.shead .revert svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 h2.shead .revert:active{transform:scale(.92)}
+
+/* timed screen prompts: countdown bar and full / half / zero credit */
+.ptime{height:4px;border-radius:2px;background:var(--line);margin:8px auto 0;width:min(240px,70%);overflow:hidden}
+.ptime i{display:block;height:100%;width:100%;background:var(--acc);border-radius:2px}
+.ptime i.late{background:var(--R)}
+.ptime.done{opacity:.55}.ptime i.cr-full{background:var(--good)}.ptime i.cr-half{background:var(--R)}.ptime i.cr-zero{background:var(--bad)}
+.fb.cr{display:flex;align-items:center;justify-content:center;gap:6px}
+.cr-full{color:var(--good)}.cr-half{color:var(--R)}.cr-zero{color:var(--bad)}
+.rstats .rpts b small{font-size:13px;color:var(--dim)}
+.rcred{display:flex;justify-content:space-around;align-items:center;padding:10px}
+.rcred span{display:flex;align-items:center;gap:6px}.rcred b{font-size:18px}

@@ -11,6 +11,9 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   const BLOCK = { degree: 1, name: 1, build: 1, sweep: 1, land: 2, task: 1 };
   const SWEEP_BANNER = { up: '↑  Low to high', down: '↓  High to low', mix: '↕  Mixed directions' };
   const KNOB = { tapFlash: 380, between: 520, playTimeout: 9000, sweepTimeout: 14000 };
+  // Screen (tap) prompts are timed: n notes get max(1, n + offset) seconds for full credit, up to 1 s more for half
+  const SCREEN_KINDS = { task: 1, build: 1, name: 1, degree: 1 };
+  const round2 = x => Math.round(x * 100) / 100;
 
   function degPC(root, deg, chordOrQ) {
     if (deg === 'R') return mod(root, 12);
@@ -266,6 +269,11 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         if (spec.mode === 'play') { p.phase = 'play'; this.startPlayPhase(); }
       }
       p.targetPCs = deg && deg !== 'M' && spec.kind !== 'task' ? [degPC(pl.key, p.deg, pl.q)] : [];
+      if (spec.mode === 'screen' && SCREEN_KINDS[spec.kind]) {
+        p.timed = true; p.nNotes = p.targets.length; p.pend = [];
+        p.allowMs = CT.screenAllowMs(p.nNotes, this.settings.screenTime);
+        p.tLimit = this.after(p.allowMs + CT.SCREEN_GRACE_MS + 20, () => this.screenTimeout());
+      }
       ss.used.push(p.desc);
       this.setView();
       this.afterPromptShown();
@@ -291,7 +299,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         v.text = 'Play the ' + wp + (p.dirs[p.dirIdx] === 'up' ? ', low to high' : ', high to low'); v.listening = this.inputMode === 'mic'; v.selfGrade = this.inputMode === 'self';
         v.seq = this.sweepSeq(p).map(m => CT.noteNameFlat(m)); v.seqIdx = p.seqIdx; v.dir = p.dirs[p.dirIdx];
       }
-      v.noteCount = p.targets.length;
+      v.noteCount = p.targets.length; v.allowMs = p.timed ? p.allowMs : null;
       this.emit();
     }
     afterPromptShown() { /* hook */ }
@@ -336,23 +344,32 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
     completePhase(need) {
       const p = this.prompt, d0 = p.order[p.phaseIdx], ms = Math.round(nowMs() - p.phaseT);
       const tone = need[0];
-      this.rec({ d: 'find', g: d0, c: p.phaseWrong === 0 ? 1 : 0, ms, e: p.phaseWrong, n: need.length, qn: p.qn, tk: this.specOf(this.seg).key, u: p.pl.unit });
+      const r = { d: 'find', g: d0, c: p.phaseWrong === 0 ? 1 : 0, ms, e: p.phaseWrong, n: need.length, qn: p.qn, tk: this.specOf(this.seg).key, u: p.pl.unit };
+      if (p.timed) p.pend.push(r); else this.rec(r);
       p.phaseIdx++; p.phaseWrong = 0; p.phaseT = nowMs();
-      if (p.phaseIdx >= p.order.length) { this.resolve(p.wrong === 0, p.wrong === 0 ? 'Clean' : p.wrong + (p.wrong === 1 ? ' miss' : ' misses'), Math.round(nowMs() - p.t0)); return; }
+      if (p.phaseIdx >= p.order.length) {
+        const total = Math.round(nowMs() - p.t0);
+        if (p.timed) { const cr = this.screenCredit(total); this.resolve(p.wrong === 0, cr.text, total, cr); return; }
+        this.resolve(p.wrong === 0, p.wrong === 0 ? 'Clean' : p.wrong + (p.wrong === 1 ? ' miss' : ' misses'), total); return;
+      }
       p.deg = p.order[p.phaseIdx]; this.view.deg = p.deg; this.view.task.idx = p.phaseIdx;
       this.view.text = 'Now all the ' + CT.degWordPlural(p.deg, p.pl.q); this.view.feedback = null; this.emit();
     }
     completeFind() {
       const p = this.prompt, spec = this.specOf(this.seg), ms = Math.round(nowMs() - p.t0);
       const isBuild = spec.kind === 'build';
-      this.rec({ d: isBuild ? 'build' : 'find', g: p.deg, c: p.wrong === 0 ? 1 : 0, ms, e: p.wrong, n: p.targets.length });
+      const r = { d: isBuild ? 'build' : 'find', g: p.deg, c: p.wrong === 0 ? 1 : 0, ms, e: p.wrong, n: p.targets.length };
+      if (p.timed) { p.pend.push(r); const cr = this.screenCredit(ms); this.resolve(p.wrong === 0, cr.text, ms, cr); return; }
+      this.rec(r);
       this.resolve(p.wrong === 0, p.wrong === 0 ? 'Clean' : p.wrong + (p.wrong === 1 ? ' miss' : ' misses'), ms);
     }
     answer(deg) {
       const p = this.prompt; if (!p || p.resolved || p.kind !== 'name') return;
       const ms = Math.round(nowMs() - p.t0), ok = deg === p.tone.deg;
-      this.rec({ d: 'name', g: p.tone.deg, c: ok ? 1 : 0, ms, e: ok ? 0 : 1, n: 1, p: ok ? undefined : deg });
+      const r = { d: 'name', g: p.tone.deg, c: ok ? 1 : 0, ms, e: ok ? 0 : 1, n: 1, p: ok ? undefined : deg };
       this.view.answered = deg;
+      if (p.timed) { p.pend.push(r); const cr = this.screenCredit(ms); this.resolve(ok, cr.text, ms, cr); return; }
+      this.rec(r);
       this.resolve(ok, ok ? 'Right' : 'It was the ' + CT.degWord(p.tone.deg, p.pl.q), ms);
     }
     // ---- mic notes
@@ -424,10 +441,36 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
       p.seqIdx = 0; p.sweepErr = 0; p.sweepT = nowMs(); p.noteMs = []; this.startSweepTimer();
       this.clockSync(); this.setView();
     }
-    resolve(ok, text, ms) {
+    // Timed screen prompt: points = (notes - wrong taps, never below 0) x time credit, per degree group.
+    // Logs the held records with pts so the session score is points over notes asked for.
+    screenCredit(ms) {
+      const p = this.prompt, f = CT.timeCredit(ms, p.allowMs);
+      let pts = 0;
+      p.pend.forEach(r => { r.pts = round2(Math.max(0, r.n - (r.e || 0)) * f); r.al = p.allowMs; r.tc = f; pts += r.pts; this.rec(r); });
+      p.pend = [];
+      pts = round2(pts);
+      return { f, pts, n: p.nNotes, tier: f === 1 ? 'full' : f > 0 ? 'half' : 'zero', text: (Math.round(pts * 10) / 10) + '/' + p.nNotes };
+    }
+    // Past the allowance plus the grace second the prompt is worth nothing: log every degree group with 0 and move on.
+    screenTimeout() {
+      const p = this.prompt; if (!p || p.resolved || !p.timed || this.status !== 'running') return;
+      const ms = Math.round(nowMs() - p.t0), base = { c: 0, ms, to: 1 };
+      if (p.kind === 'task') {
+        for (let i = p.phaseIdx; i < p.order.length; i++) {
+          const dg = p.order[i], need = p.targets.filter(t => t.deg === dg);
+          p.pend.push(Object.assign({ d: 'find', g: dg, e: i === p.phaseIdx ? p.phaseWrong : 0, n: need.length, qn: p.qn, tk: this.specOf(this.seg).key, u: p.pl.unit }, base));
+        }
+      } else if (p.kind === 'name') p.pend.push(Object.assign({ d: 'name', g: p.tone.deg, e: 1, n: 1 }, base));
+      else p.pend.push(Object.assign({ d: p.kind === 'build' ? 'build' : 'find', g: p.deg, e: p.wrong, n: p.targets.length }, base));
+      const cr = this.screenCredit(p.allowMs + CT.SCREEN_GRACE_MS + 1);
+      this.resolve(false, cr.text, ms, cr);
+    }
+    resolve(ok, text, ms, cr) {
       const p = this.prompt; p.resolved = true; p.phase = 'result';
       const ss = this.segState[this.segIdx]; ss.n++;
-      this.view.feedback = { ok, text, ms }; this.view.resolved = true; this.view.phase = 'result';
+      if (p.tLimit) { clearTimeout(p.tLimit); this.timers.delete(p.tLimit); }
+      if (cr) { const t = ss.cr = ss.cr || { full: 0, half: 0, zero: 0, pts: 0, n: 0 }; t[cr.tier]++; t.pts = round2(t.pts + cr.pts); t.n += cr.n; }
+      this.view.feedback = { ok, text, ms, cr: cr || null, t: nowMs() }; this.view.resolved = true; this.view.phase = 'result';
       this.view.revealed = this.view.revealed || !ok; this.view.found = ok && p.kind !== 'name' && p.kind !== 'sweep' ? p.targets.map(t => t.s + ':' + t.f) : this.view.found;
       if (!ok && p.kind !== 'sweep') this.view.found = p.targets.map(t => t.s + ':' + t.f);
       this.emit(); this.persistSoft();
@@ -668,7 +711,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         const spec = this.specOf(seg), atts = all.filter(r => r.sg === i);
         if (spec.kind === 'jam') { results.push({ title: seg.title || 'Jam', n: 0, jam: true, sec: Math.round(this.segState[i].usedMs / 1000) }); return; }
         const ev = CT.evalSegment(spec, atts, st);
-        const r = { unitId: seg.unitId, stepKey: seg.stepKey, title: seg.title || spec.title, role: seg.role, ev, spec: { kind: spec.kind } };
+        const r = { unitId: seg.unitId, stepKey: seg.stepKey, title: seg.title || spec.title, role: seg.role, ev, spec: { kind: spec.kind }, credits: this.segState[i].cr || null };
         const unscored = this.inputMode === 'off' && spec.track !== 'screen' && spec.mode !== 'screen';
         if (unscored) { r.unscored = true; r.ev = Object.assign({}, ev, { valid: false, pass: false }); }
         if (this.cfg.gated && seg.stepKey && CT.stepDef(seg.stepKey) && !unscored) {
@@ -682,7 +725,7 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
         results.push(r);
       });
       CT.progressStore.save(prog); CT.progressStore.saveTiers(tiers);
-      const meta = this.meta(false); meta.results = results.map(r => ({ title: r.title, unitId: r.unitId, stepKey: r.stepKey, n: r.ev ? r.ev.n : 0, acc: r.ev ? r.ev.acc : 0, speed: r.ev ? r.ev.speed : null, pass: r.ev ? r.ev.pass : false, valid: r.ev ? r.ev.valid : false }));
+      const meta = this.meta(false); meta.results = results.map(r => ({ title: r.title, unitId: r.unitId, stepKey: r.stepKey, n: r.ev ? r.ev.n : 0, acc: r.ev ? r.ev.acc : 0, speed: r.ev ? r.ev.speed : null, pass: r.ev ? r.ev.pass : false, valid: r.ev ? r.ev.valid : false, pts: r.ev && r.ev.timed ? r.ev.pts : undefined, tot: r.ev && r.ev.timed ? r.ev.tot : undefined }));
       CT.sessionsStore.save(meta); CT.activeStore.set(null);
       this.results = results; this.view.results = results; this.emit();
       if (this.env.onDone) this.env.onDone(results, this);
