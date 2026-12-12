@@ -120,12 +120,16 @@ var CT = (typeof CT !== 'undefined') ? CT : {};
   }
 
   // ------------------------------------------------------------------ title "how it works" pictures
-  function howStrip() {
+  // Screen: get a chord, see the shape, tap the tones. Guitar: get a chord, see the shape, play the tones (mic + staff card).
+  function howStrip(path) {
     const pl = examplePl(); if (!pl) return '';
     const hl = lowestRootFret(pl);
     const all = pl.tones.map(t => ({ s: t.s, f: t.f, kind: 'found', deg: t.deg, label: CT.degLabel(t.deg, 'major') }));
     const cell = (n, pic, cap) => `<div class="howc"><div class="howpic">${pic}</div><div class="howcap"><span>${n}</span>${cap}</div></div>`;
-    return `<div class="howstrip">${cell(1, '<div class="howchord"><b>A</b><span>E shape</span></div>', 'Get a chord')}${cell(2, `<div class="howboard">${U.boardSVG({ pl, orient: 'v', dots: [], hlFret: hl })}</div>`, 'See the shape')}${cell(3, `<div class="howboard">${U.boardSVG({ pl, orient: 'v', dots: all, hlFret: hl })}</div>`, 'Find the tones')}</div>`;
+    const third = path === 'guitar'
+      ? cell(3, `<div class="howplay"><span class="howmic">${I('mic', 26)}</span><span class="glseq">${['R', '3', '5'].map(d => glyph(d, 'major', 22)).join('')}</span></div>`, 'Play the tones')
+      : cell(3, `<div class="howboard">${U.boardSVG({ pl, orient: 'v', dots: all, hlFret: hl })}</div>`, 'Tap the tones');
+    return `<div class="howstrip">${cell(1, '<div class="howchord"><b>A</b><span>E shape</span></div>', 'Get a chord')}${cell(2, `<div class="howboard">${U.boardSVG({ pl, orient: 'v', dots: [], hlFret: hl })}</div>`, 'See the shape')}${third}</div>`;
   }
   const legend = () => `<div class="glegend"><span>${glyph('R', 'major', 16)}Root</span><span>${glyph('3', 'major', 16)}3rd</span><span>${glyph('5', 'major', 16)}5th</span></div>`;
 

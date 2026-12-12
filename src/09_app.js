@@ -25,8 +25,10 @@
   function applyTheme() {
     const t = A.settings.theme || 'dark', light = t === 'light' || (t === 'auto' && !!lightMQ && lightMQ.matches);
     document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
-    const tc = document.getElementById('themecolor'); if (tc) tc.setAttribute('content', light ? '#f5f1e8' : '#0a0c0f');
-    const sb = document.getElementById('statusbar'); if (sb) sb.setAttribute('content', light ? 'default' : 'black-translucent');
+    const h = document.documentElement; h.dataset.tc = light ? '#f5f1e8' : '#0a0c0f'; h.dataset.sb = light ? 'default' : 'black-translucent';
+    if (h.classList.contains('splash')) return; // the splash keeps the bars black and restores these when it ends
+    const tc = document.getElementById('themecolor'); if (tc) tc.setAttribute('content', h.dataset.tc);
+    const sb = document.getElementById('statusbar'); if (sb) sb.setAttribute('content', h.dataset.sb);
   }
   if (lightMQ) { const f = () => { if (A.settings.theme === 'auto') applyTheme(); }; if (lightMQ.addEventListener) lightMQ.addEventListener('change', f); else if (lightMQ.addListener) lightMQ.addListener(f); }
   const getS = path => path.split('.').reduce((o, k) => o[k], A.settings);
@@ -62,21 +64,20 @@
   // ------------------------------------------------------------------ HOME
   function qualityLabel(q) { return q === 'major' ? 'Major' : q === 'minor' ? 'Minor' : 'Mix'; }
   const PATHS = {
-    screen: { name: 'Screen', line: 'Tap chord tones on a fretboard diagram. No guitar needed.' },
-    guitar: { name: 'Guitar', line: 'Play chord tones on your guitar. The app listens through the mic.' }
+    screen: { name: 'Screen', line: 'Tap chord tones on a fretboard diagram. No guitar needed.', short: 'Tap tones on a fretboard diagram.' },
+    guitar: { name: 'Guitar', line: 'Play chord tones on your guitar. The app listens through the mic.', short: 'Play tones on your guitar. The mic listens.' }
   };
   const micReady = () => !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   const MIC_NOTE = 'The mic needs the app opened from its https address. Without it the backing still plays, unscored.';
   const LEGEND = `<div class="legend"><span><i style="background:var(--R)"></i>Root</span><span><i style="background:var(--T)"></i>3rd</span><span><i style="background:var(--F)"></i>5th</span></div>`;
   function titleHTML() {
     const K = CT.kit, I = K.I, st = A.settings;
-    let h = `<div class="title"><h1 class="tlogo">${brandSVG()}</h1><div class="sub" style="font-size:15px">Chord tones inside CAGED shapes.</div></div>`;
+    let h = `<div class="title"><h1 class="tlogo">${brandSVG()}</h1></div>`;
     const act = CT.activeStore.get();
     if (act) h += pausedCard(act);
-    const tile = (k, icon, name, badges) => `<button class="ptile${st.pathway === k ? ' last' : ''}" data-act="pick-path" data-v="${k}"><span class="pico">${I(icon, 30)}</span><b>${name}</b><span class="pbadges">${badges.map(b => `<span>${I(b[0], 16)}${b[1]}</span>`).join('')}</span></button>`;
-    h += `<h2>Pick a pathway</h2><div class="ptiles">${tile('screen', 'phone', 'Screen', [['tap', 'Tap the diagram'], ['noclock', 'Untimed'], ['check', st.accPct + '% to pass']])}${tile('guitar', 'guitar', 'Guitar', [['mic', 'Mic listens'], ['clock', 'Timed'], ['band', 'Backing band']])}</div>`;
-    h += `<h2>How it works</h2>${K.howStrip()}${K.legend()}`;
-    return h;
+    const tile = k => `<button class="ptile${st.pathway === k ? ' last' : ''}" data-act="pick-path" data-v="${k}"><span class="pico big">${I(k === 'screen' ? 'phone' : 'guitar', 56)}</span><b>${PATHS[k].name}</b><span class="pdesc">${PATHS[k].short}</span></button>`;
+    h += `<div class="pickwrap"><h2 class="pickh">Pick a pathway</h2><div class="ptiles">${tile('screen')}${tile('guitar')}</div></div>`;
+    return `<div class="landing">${h}</div>`;
   }
   function pausedCard(act) {
     const I = CT.kit.I;
@@ -110,7 +111,7 @@
         h += `<button class="lvtile${isF ? ' cur' : ''}${t.unlocked ? '' : ' lock'}${s.tasks.length > 2 ? ' wide' : ''}" data-act="open-step" data-u="ALL" data-k="${s.key}" aria-label="${esc(s.title)}">${K.seqGlyph(s.tasks, q, 24)}${badge}</button>`;
       });
       h += `</div>`;
-      return h;
+      return h + howHTML('screen');
     }
     // guitar
     const f = CT.frontier(prog, st);
@@ -138,8 +139,9 @@
       h += `<button class="sttile${isCur ? ' cur' : ''}${t.unlocked ? '' : ' lock'}${t.mastered ? ' done' : ''}" data-act="open-step" data-u="${sel}" data-k="${s.key}" aria-label="${esc(s.title)}"><span class="stpic">${face.pic}</span><span class="stlab">${esc(face.label)}</span><span class="stpips">${t.unlocked ? pp : I('lock', 12)}</span></button>`;
     });
     h += '</div>';
-    return h;
+    return h + howHTML('guitar');
   }
+  const howHTML = path => `<h2>How it works</h2>${CT.kit.howStrip(path)}${CT.kit.legend()}`;
   function pips(t) { let s = ''; for (let i = 0; i < t.need; i++) s += `<i class="${i < t.recentPass ? 'p' : ''}"></i>`; return s; }
 
   // ------------------------------------------------------------------ OPEN (internally still 'free', so saved sessions keep working)
@@ -700,6 +702,7 @@
       case 'tab': A.tab = d.v; render(); break;
       case 'set': { const v = parseV(d.v); setS(d.k, v); if (d.k === 'theme') applyTheme(); if (d.k === 'micSens' && A.mic) A.mic.refreshGate(); if (d.k === 'quality' || d.k === 'input' || d.k === 'style') { render(); } else render(); break; }
       case 'pick-path': A.pathway = d.v; setS('pathway', d.v); A.tab = 'practice'; A.free.drill = null; render(); $('#view').scrollTop = 0; break;
+      case 'home': if (A.session) break; A.result = null; A.pathway = null; A.tab = 'practice'; A.free.drill = null; closeSheet(); render(); $('#view').scrollTop = 0; break;
       case 'change-path': A.pathway = null; A.sheet = null; renderSheet(); render(); break;
       case 'toggle': setS(d.k, !getS(d.k)); if (A.sheet) renderSheet(); render(); break;
       case 'unit': A.unitSel = d.u; render(); break;

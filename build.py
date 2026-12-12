@@ -3,7 +3,27 @@ src='src'
 js=''.join(open(f).read()+'\n' for f in sorted(glob.glob(src+'/0*.js')))
 css=open(src+'/style.css').read()
 t=open(src+'/template.html').read()
-t=t.replace('<!--BRAND-->',open('icons/header.svg').read()).replace('/*CSS*/',css).replace('/*JS*/',js.replace('</script>','<\\/script>'))
+import re
+def splash_svgs():
+    """Split the header lockup into the pick mark and the wordmark, each cropped to its own box, for the stacked splash."""
+    h=open('icons/header.svg').read()
+    paths=re.findall(r'<path([^>]*?)d="([^"]+)"',h)
+    out=[]
+    for attrs,d in paths:
+        m=re.search(r'translate\(([-\d.]+) ([-\d.]+)\)',attrs)
+        tx,ty=(float(m.group(1)),float(m.group(2))) if m else (0.0,0.0)
+        xs,ys,cx,cy,cmd,buf=[],[],0.0,0.0,'M',[]
+        for tok in re.findall(r'[A-Za-z]|-?\d*\.?\d+(?:e-?\d+)?',d):
+            if tok.isalpha(): cmd,buf=tok,[]; continue
+            buf.append(float(tok))
+            if cmd=='H': cx=buf.pop(); xs.append(cx); ys.append(cy)
+            elif cmd=='V': cy=buf.pop(); xs.append(cx); ys.append(cy)
+            elif len(buf)==2: cx,cy=buf; buf=[]; xs.append(cx); ys.append(cy)
+        x0,x1,y0,y1=min(xs),max(xs),min(ys),max(ys)
+        out.append(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0-2:.0f} {y0-2:.0f} {x1-x0+4:.0f} {y1-y0+4:.0f}" fill="#fff" aria-hidden="true"><path d="{d}"/></svg>')
+    return out
+_mk,_wm=splash_svgs()
+t=t.replace('<!--BRAND-->',open('icons/header.svg').read()).replace('<!--SPLASH-MARK-->',_mk).replace('<!--SPLASH-WORD-->',_wm).replace('/*CSS*/',css).replace('/*JS*/',js.replace('</script>','<\\/script>'))
 os.makedirs('dist',exist_ok=True)
 open('dist/index.html','w').write(t)
 open('dist/bundle.js','w').write(js)

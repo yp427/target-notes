@@ -14,9 +14,16 @@
 /* Theme before first paint: dark (default), light or auto (follows the system). */
 (function(){var t='dark';try{t=(JSON.parse(localStorage.getItem('ct1.settings')||'{}')||{}).theme||'dark'}catch(e){}
 if(t==='auto')t=window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
-var L=t==='light';document.documentElement.setAttribute('data-theme',L?'light':'dark');
-document.getElementById('themecolor').setAttribute('content',L?'#f5f1e8':'#0a0c0f');
-document.getElementById('statusbar').setAttribute('content',L?'default':'black-translucent');})();
+var L=t==='light',h=document.documentElement;h.setAttribute('data-theme',L?'light':'dark');
+h.dataset.tc=L?'#f5f1e8':'#0a0c0f';h.dataset.sb=L?'default':'black-translucent';
+/* Splash: once per app launch. sessionStorage lives as long as the tab or home-screen app process, so a reload,
+   a bfcache restore or a resume from the background skips it; closing and reopening the app starts a new session. */
+var show=true;try{var n=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];if(n&&n.type==='back_forward')show=false}catch(e){}
+if(document.visibilityState==='hidden')show=false;
+try{if(sessionStorage.getItem('tn.splash'))show=false;sessionStorage.setItem('tn.splash','1')}catch(e){}
+if(show)h.classList.add('splash');
+document.getElementById('themecolor').setAttribute('content',show?'#000000':h.dataset.tc);
+document.getElementById('statusbar').setAttribute('content',show?'black-translucent':h.dataset.sb);})();
 </script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
@@ -27,10 +34,54 @@ document.getElementById('statusbar').setAttribute('content',L?'default':'black-t
 /*CSS*/
 [hidden]{display:none!important}
 #sessroot{position:absolute;inset:0;z-index:5}
+/* Splash: fixed colours, independent of the theme */
+#splash{display:none}
+html.splash,html.splash body{background:#000}
+html.splash #splash{display:flex;position:fixed;inset:0;z-index:1000;background:#000;align-items:center;justify-content:center;transition:opacity .45s ease;touch-action:none}
+#splash.out{opacity:0;pointer-events:none}
+.spl-in{display:flex;flex-direction:column;align-items:center;width:100%;padding:0 24px 6vh;box-sizing:border-box}
+.spl-mark{width:min(46vw,46vh,240px)}.spl-word{width:min(64vw,52vh,340px);margin-top:min(7vw,36px)}
+.spl-mark svg,.spl-word svg{display:block;width:100%;height:auto}.spl-mark svg{fill:#3ddbb0}
+.spl-sub{margin-top:14px;color:rgba(255,255,255,.66);font:500 15px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,Segoe UI,Roboto,sans-serif;letter-spacing:.01em}
 </style>
 </head>
 <body>
-<div id="app"><header id="brand"><!--BRAND--></header><main id="view"></main><nav id="tabs"></nav><div id="sessroot" hidden></div><div id="sheetroot"></div></div>
+<div id="splash" aria-hidden="true"><div class="spl-in"><div class="spl-mark"><!--SPLASH-MARK--></div><div class="spl-word"><!--SPLASH-WORD--></div><div class="spl-sub">A practice tool for CAGED</div></div></div>
+<script>
+/* Splash timing: ends 3 s after the launch began (performance.now counts from navigation start), with a short fade. */
+(function(){var h=document.documentElement,el=document.getElementById('splash');if(!h.classList.contains('splash'))return;
+var FADE=450,T=3000;window.tnSplash={shown:true,done:false};
+setTimeout(function(){el.classList.add('out');setTimeout(function(){h.classList.remove('splash');el.classList.remove('out');
+document.getElementById('themecolor').setAttribute('content',h.dataset.tc);document.getElementById('statusbar').setAttribute('content',h.dataset.sb);window.tnSplash.done=true;},FADE)},Math.max(0,T-FADE-performance.now()));
+/* Ripple: a train of water waves runs through the pick from upper left to lower right and bends its outline
+   (refraction-style displacement; colour stays white). The wordmark is a separate SVG and is left alone.
+   The pick is drawn to a canvas from the same path; the SVG stays as the fallback. */
+try{if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+var box=el.querySelector('.spl-mark'),svg=box.querySelector('svg'),vb=svg.getAttribute('viewBox').split(/\s+/).map(Number),pd=svg.querySelector('path').getAttribute('d');
+var cv=document.createElement('canvas'),cx=cv.getContext('2d');if(!cx||!window.Path2D)return;
+var PAD=0.12,dpr=Math.min(window.devicePixelRatio||1,2),cw=box.clientWidth||180,ch=cw*vb[3]/vb[2];
+var W=Math.round(cw*(1+2*PAD)*dpr),H=Math.round((ch+2*PAD*cw)*dpr),sc=cw*dpr/vb[2],pad=PAD*cw*dpr;
+cv.width=W;cv.height=H;cv.style.cssText='display:block;width:'+W/dpr+'px;height:'+H/dpr+'px;margin:'+(-PAD*cw)+'px';
+cx.setTransform(sc,0,0,sc,pad-vb[0]*sc,pad-vb[1]*sc);cx.fillStyle='#3ddbb0';cx.fill(new Path2D(pd));cx.setTransform(1,0,0,1,0,0);
+var src=cx.getImageData(0,0,W,H).data,N=W*H,A0=new Uint8ClampedArray(N);for(var i=0;i<N;i++)A0[i]=src[i*4+3];
+var img=cx.createImageData(W,H),o=img.data;for(i=0;i<N;i++){o[i*4]=61;o[i*4+1]=219;o[i*4+2]=176;}
+var L=W+H,TX=new Float32Array(L),TY=new Float32Array(L),R2=Math.SQRT1_2,S=Math.max(W,H);
+var START=300,RUN=1700,LAM=0.17*S,WID=0.11*S,AMP=0.02*S,span=(W+H)*R2,from=-1.4*WID,to=span+1.4*WID;
+box.replaceChild(cv,svg);
+function frame(){if(window.tnSplash.done)return;var t=(performance.now()-START)/RUN;
+if(t>=0&&t<=1){var c=from+(to-from)*t,any=false;
+for(var s=0;s<L;s++){var u=s*R2-c,g=Math.exp(-(u/WID)*(u/WID));if(g<0.004){TX[s]=TY[s]=0;continue;}any=true;
+var ph=6.2832*u/LAM,d=AMP*g*Math.cos(ph);TX[s]=TY[s]=d*R2;}
+for(var y=0;y<H;y++){var row=y*W;for(var x=0;x<W;x++){var k=row+x,dx=TX[x+y],dy=TY[x+y],a;
+if(dx===0&&dy===0)a=A0[k];else{var sx=x-dx,sy=y-dy,x0=sx|0,y0=sy|0;if(sx<0||sy<0||x0>=W-1||y0>=H-1)a=0;else{var fx=sx-x0,fy=sy-y0,j=y0*W+x0;
+a=(A0[j]*(1-fx)+A0[j+1]*fx)*(1-fy)+(A0[j+W]*(1-fx)+A0[j+W+1]*fx)*fy;}}o[k*4+3]=a;}}
+cx.putImageData(img,0,0);window.tnSplash.frames=(window.tnSplash.frames||0)+1;}
+else if(t>1&&!window.tnSplash.settled){for(i=0;i<N;i++)o[i*4+3]=A0[i];cx.putImageData(img,0,0);window.tnSplash.settled=true;}
+else if(t<0&&!window.tnSplash.drawn){for(i=0;i<N;i++)o[i*4+3]=A0[i];cx.putImageData(img,0,0);window.tnSplash.drawn=true;}
+requestAnimationFrame(frame);}
+frame();}catch(e){}})();
+</script>
+<div id="app"><header id="brand"><button id="brandbtn" data-act="home" aria-label="targetnote home"><!--BRAND--></button></header><main id="view"></main><nav id="tabs"></nav><div id="sessroot" hidden></div><div id="sheetroot"></div></div>
 <script>
 /*JS*/
 </script>
